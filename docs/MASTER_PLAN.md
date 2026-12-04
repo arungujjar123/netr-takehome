@@ -23,7 +23,7 @@ There are two independent deliverables.
 
 | ID | Objective | Owner | Allowed files | Depends on | Acceptance criteria | Required tests / evidence | Status |
 |---|---|---|---|---|---|---|---|
-| COORD-01 | Freeze the contract | Coord | `docs/*`, `part2/shared/{schema.sql,db.py,contracts.py,config.py}`, `.env.example` | – | INTERFACES.md complete. schema.sql applies on an empty database. Enums in contracts.py match INTERFACES. Tagged `contract-v1` | `python -c "import part2.shared.db as d; d.connect(':memory:')"` | NOT_STARTED |
+| COORD-01 | Freeze the contract | Coord | `docs/*`, `part2/shared/{schema.sql,db.py,contracts.py,config.py}`, `.env.example` | – | INTERFACES.md complete. schema.sql applies on an empty database. Enums in contracts.py match INTERFACES. Tagged `contract-v1` | `python -c "import part2.shared.db as d; d.connect(':memory:')"` + `tests/integration/test_contract.py` | **COMPLETE** (evidence in PROGRESS, 2026-12-04) |
 | COORD-02 | Fixture database | Coord | `tests/fixtures/**` | COORD-01 | Builds `data/fixture.db` + `data/fixture_manifest.json` per INTERFACES §8. Injection cells picked by seeded RNG, no hardcoded IDs (D-26) | Script prints counts by `query_coverage.status`; all 6 present, including not_collected | NOT_STARTED |
 | COORD-03 | README skeleton and `.gitignore` | Coord | `README.md`, `.gitignore` | COORD-01 | Sections exist for every brief item | – | NOT_STARTED |
 | COORD-08 | Hidden-config guard test | Coord | `tests/integration/test_no_hidden_config.py` | COORD-01 | Fails if any file under `part2/` or `tests/` (except the guard itself) references `_BLOB`, `_cfg` or `_C[` | Run it green. Plant a file to show it fails, then delete the plant | NOT_STARTED |

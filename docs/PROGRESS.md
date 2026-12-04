@@ -45,3 +45,13 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - D-30: one urllib adapter module, three providers (Gemini P0 live, Anthropic P0 mocked tests, OpenAI P1 = new task C-06). Selection by `NETR_LLM_PROVIDER` or the first key found (Gemini, Anthropic, OpenAI). Evals default to fallback; `NETR_LLM_EVALS=1` opts in. No Part 1 data or secrets go to any LLM. D-08/D-21 provider parts superseded. Updated: INTERFACES §2 env vars and `/api/ask` (+provider, model), ARCHITECTURE §4, MASTER_PLAN C-03/C-04/C-06, R-08, R-09, R-21, R-22, checklist, C and A prompts.
 - PROBE_FINDINGS §3: per-keyword strength row deleted (computed after the decode).
 - D-16 marked superseded by D-24. D-24 and PROBE_FINDINGS §4 corrected: the "moved path inactive" claim was a pre-decode overclaim from the probe, not a config fact. D-15 now names reviewer task D-01 explicitly.
+
+### 2026-12-04 · coordinator · COORD-01 contract freeze
+- Files: `part2/shared/{schema.sql, db.py, contracts.py, config.py}`, `part2/__init__.py`, `part2/shared/__init__.py`, `.env.example` (every LLM env var, empty values), `tests/__init__.py`, `tests/integration/{__init__.py, test_contract.py}`. INTERFACES §3 gained one paragraph describing the `db.py` API and `user_version`.
+- Windows 11, Python 3.12.6, PowerShell, no LLM key set:
+  - `python -c "import part2.shared.db as d; d.connect(':memory:')"` → exit code 0
+  - tables: check_results, crawl_runs, crawl_tasks, day_trust, fetch_log, keywords, query_coverage, raw_responses, serp_pages, serp_rows, store_aliases, stores | user_version: 1
+  - `python -m unittest discover -s tests -t . -v` → `Ran 19 tests in 0.084s` / `OK`. The tests cover: every vocabulary in contracts.py accepted by its CHECK constraint, and a bogus value rejected; tables; idempotent schema; PK duplicate rejection; FK from raw_responses; WAL on a file DB; rollback/commit; read-only connection refuses writes; D-30 selection order, explicit provider, missing key and unknown provider; keys masked in repr.
+  - `get_settings()` → `provider='fallback', api_key=none, reason='no LLM key set'`.
+- A first attempt at the table-listing one-liner failed with `sqlite3.OperationalError: near "table"`. PowerShell had mangled the nested quotes in the command line; the code was fine. Rerun without nested quotes, output above.
+- Branch `coord/contract-v1`, tagged `contract-v1`. Not merged to main (waiting for your OK).

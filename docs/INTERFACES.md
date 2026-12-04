@@ -73,6 +73,8 @@ Environment variables (`.env.example`):
 
 ## 3. SQLite schema (`part2/shared/schema.sql`)
 
+`schema.sql` also sets `PRAGMA user_version=1` (the contract version). Access goes through `part2/shared/db.py`: `connect(path=None, readonly=False)` (path defaults to `NETR_DB_PATH`; read-write connections apply the schema idempotently; autocommit mode, so the only transactions are explicit ones) and `transaction(conn)` (`BEGIN IMMEDIATE` … `COMMIT`, `ROLLBACK` on error). Vocabularies and thresholds live in `part2/shared/contracts.py`; `tests/integration/test_contract.py` fails if they drift from the CHECK constraints. `part2/shared/config.py` reads the env vars in §2, including D-30 provider selection (`select_llm`).
+
 ```sql
 PRAGMA journal_mode=WAL;
 
