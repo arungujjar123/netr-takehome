@@ -202,7 +202,7 @@ class Fallback:
         c = env["coverage"]
         wc = c.get("weighted_coverage")
         s = f"{label}: {c['measured_obs']} of {c['expected_obs']} searches measured"
-        if wc is not None:
+        if wc is not None and c["measured_obs"]:
             s += f" ({wc * 100:.1f}% volume-weighted)"
         if c.get("label") and c["label"] != "ok":
             s += f", {c['label']}"
@@ -286,6 +286,10 @@ class Fallback:
         env = self._call(calls, "visibility", start=p.start, end=p.end, keywords=p.keywords or None,
                          stores=p.stores or None, city=p.city, brand=p.brand)
         v = env["value"]
+        if env["coverage"]["measured_obs"] == 0:
+            return (f"{v['brand']}, {self._scope_desc(p, env)}, {p.period_label}: not measured, so there is no "
+                    f"number to report (a missing measurement is never shown as zero). "
+                    + self._cov_sentence(env))
         cmp = v["comparison"]
         cmp_txt = f"vs {cmp['start']} to {cmp['end']}" if cmp["start"] else "no earlier period to compare"
         focus = focus or p.focus
