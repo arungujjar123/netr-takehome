@@ -6,7 +6,7 @@
 | R-02 | Kill/restart loses or duplicates data | Medium | **Critical** (tested directly) | One transaction per page; PK on rows; `Popen.kill()` kill test (D-20, D-27) | B | Open |
 | R-03 | Silent failures (soft_empty, store_mismatch) stored as real data | Medium | High | Validation contract §4.1; quality re-checks; D diffs against `serp()` | B / D | Open |
 | R-04 | Unmeasured data shown as 0 anywhere (page or ask-box) | Medium | High | Null-with-reason envelope; fixture contains failed/suspicious cells; tests | C | Open |
-| R-05 | Ask-box invents or misstates numbers under the evaluator's own questions | High | High | Allowlisted ops; numeric verifier; honesty evals; fallback | C | Open |
+| R-05 | Ask-box invents or misstates numbers under the evaluator's own questions | High | High | Allowlisted ops; numeric verifier; honesty evals; fallback. **Materialised live (2026-12-05): 18/28 in LLM mode, including 3 wrong-metric numbers that passed the verifier.** Mitigation D-44: display strings, metric-bound verification, enforced coverage sentence; one rerun | C | Open |
 | R-06 | B and C diverge on schema or semantics | Medium | High | Contract-v1 + fixture; schema changes only through the coordinator; B's test matches the fixture statuses | Coord | Open |
 | R-07 | Double-counting S07/S03 | High if ignored | Medium | Alias detection plus canonical-store joins | B / C | Open |
 | R-08 | Evaluator's provider/key differs from ours | Medium | Medium | Env-var config; three adapters (Gemini, Anthropic, OpenAI) and the deterministic fallback (D-30) | C | Open |
