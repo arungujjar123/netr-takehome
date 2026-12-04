@@ -1,0 +1,7 @@
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+part1_zepto/har/
+__pycache__/
