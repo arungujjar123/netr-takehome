@@ -82,3 +82,11 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - fetch_log: ok 5536, soft_empty 245, server_error 205, upstream_error 165, valid_empty 70, bad_request 2 (preflight), **rate_limited 0**, so the 429 path is unit-tested only (R-25).
 - Docs: page-count expectation corrected (D-37); D-35 B's details, D-36 AI disagreement; R-23..R-25; B-01..B-04 COMPLETE.
 - Process note: two of the coordinator's own PowerShell runs went to the wrong directory (the `HPPC~1` short path didn't resolve, and `;` didn't stop the chain). They ran main's 34 tests and built a gitignored fixture in the main checkout; no harm. Reran in Bash with `cd ... &&`.
+
+### 2026-12-05 · coordinator · C-01 verified
+- Frontend branch `feature/part2-dashboard-askbox` @ `6be1b6b` (C-01). Outside C's paths: the empty `tests/part2/__init__.py` (approved) and `tests/part2/fixture_db.py` (a shared test helper; accepted as an exception).
+- Coordinator, clean checkout of `6be1b6b` in a scratch worktree, fresh fixture: `python -m unittest discover -s tests -t .` → `Ran 52 tests in 8.473s` / `OK` (includes the COORD-08 guard). Frontend reported the same: 52 OK; test_ops 18 OK.
+- Rule 2 grep of part2/analytics, part2/askbox and the tests: only `Peakfuel` (the client brand named in QUICKSHELF_API.md, the contract default) and one docstring usage example. No scenario IDs or dates in logic or assertions.
+- Aggregation checked in the code: per-observation share, then mean over measured observations (§5).
+- Generic detection on the fixture (frontend's report): largest volume-weighted organic drop protein bar × Bengaluru −11.1 pp; Brawn sponsored share +42.9 pp there, above its prior max since 2026-11-11; P001 stock alerts at S04/S05 since 2026-11-11. These match PROBE_FINDINGS §3 (probe data), found without hardcoding.
+- D-38 interpretations, D-39 note on how independent indep_sql.py is. C-02/C-03 IN_PROGRESS.
