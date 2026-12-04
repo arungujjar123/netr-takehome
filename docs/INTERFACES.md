@@ -19,7 +19,6 @@ netr-takehome/
 │   └── METHODOLOGY.md  (the half-page)
 ├── part2/
 │   ├── shared/                     Coordinator: schema.sql, db.py, contracts.py, config.py
-│   │   └── fixtures/build_fixture_db.py
 │   ├── collector/                  Session B (netr-backend): API client, limiter, retries, task queue, CLI
 │   ├── storage/                    Session B: write repository (transactions, raw archive)
 │   ├── quality/                    Session B: coverage, aliases, day trust, check_results, CLI
@@ -29,7 +28,8 @@ netr-takehome/
 ├── tests/
 │   ├── part2/collector/  tests/part2/quality/     Session B
 │   ├── part2/analytics/  tests/part2/askbox/      Session C
-│   └── integration/                               Coordinator
+│   ├── fixtures/build_fixture_db.py               Coordinator (imports serp(): test-only ground truth, D-26)
+│   └── integration/                               Coordinator (incl. test_no_hidden_config.py, COORD-08)
 ├── data/                           gitignored (SQLite databases)
 ├── .env.example                    Coordinator
 └── README.md                       Coordinator (workers send their sections through handoffs)
@@ -39,19 +39,22 @@ Rule: a session edits **only** its own paths. Anything shared goes through the c
 
 ## 2. Runtime and commands (frozen)
 
-- Python 3.10+. **Standard library only**, with one exception: the LLM call may use the official SDK, *or* raw `urllib`. C decides and records it in DECISIONS.
-- Tests: `python -m unittest discover -s tests -t .`. They have to run without an API key.
+- Python 3.10+. **Standard library only**, no exceptions: the LLM providers are called over `urllib` (D-30).
+- Tests: `python -m unittest discover -s tests -t .`. They have to run without an API key. Every package dir under `part2/` and `tests/` has an `__init__.py`.
+- **Cross-platform** (we develop on Windows, the evaluator probably uses macOS/Linux): kill tests use `subprocess.Popen.kill()` (SIGKILL on POSIX, TerminateProcess on Windows); paths via `pathlib`; no shell-specific commands in code. The README shows `python` and notes `py` (Windows launcher) and `python3` (macOS/Linux).
+- The crawl prints progress (pages done/pending/gave_up, req/s) every ~5 s so the evaluator can see where to kill it. Expected full crawl ≈ 10–12 min at 10 rps.
+- Slow tests (the full-size kill test) run only when `NETR_SLOW_TESTS=1`; the default suite stays fast (D-27).
 
 | Command | Owner |
 |---|---|
 | `python quickshelf_mock.py` | supplied |
-| `python -m part2.collector crawl [--db data/quickshelf.db] [--base-url http://127.0.0.1:8765] [--rps 10] [--workers 6] [--retry-gave-up]` | B |
+| `python -m part2.collector crawl [--db data/quickshelf.db] [--base-url http://127.0.0.1:8765] [--rps 10] [--workers 6] [--retry-gave-up] [--days A:B] [--stores ID,ID] [--keywords "kw,kw"]` (filters default to everything) | B |
 | `python -m part2.collector status [--db ...]` (pages done/pending/gave_up, by outcome) | B |
 | `python -m part2.quality run [--db ...]` (writes the quality tables, prints a summary) | B |
 | `python -m part2.dashboard [--db ...] [--port 8000]` | C |
 | `python -m part2.askbox "question" [--db ...]` | C |
 | `python -m part2.askbox.evals [--db ...]` | C |
-| `python -m part2.shared.fixtures.build_fixture_db --out data/fixture.db` | Coordinator |
+| `python -m tests.fixtures.build_fixture_db --out data/fixture.db` (also writes `data/fixture_manifest.json`) | Coordinator |
 
 Environment variables (`.env.example`):
 
@@ -59,8 +62,14 @@ Environment variables (`.env.example`):
 |---|---|---|
 | `NETR_DB_PATH` | `data/quickshelf.db` | all |
 | `QUICKSHELF_BASE_URL` | `http://127.0.0.1:8765` | B |
-| `ANTHROPIC_API_KEY` | (none). The ask-box falls back to deterministic mode | C |
-| `NETR_LLM_MODEL` | `claude-sonnet-5-5` | C |
+| `GEMINI_API_KEY` | (none). Gemini, P0, the provider we test live | C |
+| `ANTHROPIC_API_KEY` | (none). Anthropic, P0, tested against mocked responses | C |
+| `OPENAI_API_KEY` | (none). OpenAI, P1 (C-06), tested against mocked responses | C |
+| `NETR_LLM_PROVIDER` | unset → the first key found in the order Gemini, Anthropic, OpenAI; no key → deterministic fallback. Values: `gemini`, `anthropic`, `openai`, `fallback` | C |
+| `NETR_LLM_MODEL` | unset → the per-provider default, taken by C from each provider's official docs and recorded in D-30 | C |
+| `NETR_LLM_EVALS` | unset → evals run in fallback mode only. `1` adds an LLM-mode run | C |
+| `NETR_LLM_EVAL_DELAY_S` | `4`. Seconds between LLM calls in an LLM-mode eval run (free-tier limits) | C |
+| `NETR_SLOW_TESTS` | unset. `1` enables the full-size kill test | tests |
 
 ## 3. SQLite schema (`part2/shared/schema.sql`)
 
@@ -131,13 +140,13 @@ CREATE TABLE IF NOT EXISTS check_results (
 |---|---|---|---|
 | `ok` | 200, all fields valid, identity matches, `total > 0` | – | yes |
 | `valid_empty` | 200, `total == 0`, `results == []`, `has_next == false` | – | yes (serp_pages only) |
-| `rate_limited` | 429 | wait `Retry-After`. **Doesn't count** toward the attempt cap | no |
+| `rate_limited` | 429 | wait `Retry-After`, applied as a **global limiter cooldown** (the server's bucket is global, so every worker pauses, not just the one that got the 429). **Doesn't count** toward the attempt cap. Hard ceiling of 50 consecutive 429s per page, then `gave_up`. Applies to `/v1/stores` and `/v1/keywords` too | no |
 | `server_error` | 500 / other 5xx except 502 | yes, backoff and jitter | no |
 | `upstream_error` | 502 | yes, a **small cap** (it was persistent in the probe) | no |
 | `timeout` / `network_error` | no response within 12 s / connection error | yes | no |
 | `soft_empty` | 200 but `total` missing (the silent failure) | yes | no |
 | `store_mismatch` | 200 but echoed `store_id`/`keyword`/`day`/`page` ≠ the request | yes (small cap), then flagged suspicious | no |
-| `malformed` | Bad JSON or schema, wrong positions, count ≠ `min(8, total-8(p-1))`, `has_next` inconsistent, `total` disagrees with page 1, duplicate product_id | yes (small cap) | no |
+| `malformed` | Bad JSON or schema, wrong positions, count ≠ `max(0, min(8, total-8(p-1)))`, `has_next` inconsistent, `total` disagrees with page 1, `total > 24` (the doc says 3 pages at most), duplicate product_id, wrong field types | yes (small cap) | no |
 | `bad_request` | 400/404 | no (it's a bug), log it | no |
 
 ### 4.2 Per-page `crawl_tasks.state`
@@ -153,12 +162,25 @@ CREATE TABLE IF NOT EXISTS check_results (
 | `suspicious` | page 1 gave up on store_mismatch/malformed | 0 | 0 |
 | `not_collected` | no task finished (crawl incomplete) | 0 | 0 |
 
-### 4.4 `day_trust.verdict`
-- `trusted`: first_screen_coverage ≥ 0.98 and no suspicious queries.
-- `degraded`: first_screen_coverage ≥ 0.80, or deep_coverage < 0.98.
-- `untrusted`: otherwise.
+Clarifications (v1 review):
+- Page 1 accepted, a later page still `pending`/`in_flight` (crawl not finished) → `partial`, reason `crawl incomplete`, first_screen_ok=1, deep_ok=0.
+- `pages_expected = ceil(total / 8)`, known only once page 1 is accepted. Pages after a gave_up page are never planned, so they count as missing, not as failed requests.
+- A later page that gave up on `store_mismatch`/`malformed` → `partial` with that reason, **plus** a `warn` in check_results (page 1 of the same query may also be unreliable).
 
-Coverage is computed over **canonical** stores.
+### 4.4 `day_trust.verdict` (evaluated in this order; v1 fix: the draft's `or` let 2026-11-09 come out `trusted`)
+- `untrusted`: first_screen_coverage < 0.80.
+- `trusted`: first_screen_coverage ≥ 0.98 **and** deep_coverage ≥ 0.98 **and** no suspicious queries.
+- `degraded`: everything else.
+
+Coverage is computed over **canonical** stores. `first_screen_coverage` = share of expected (canonical store, keyword) queries that day with first_screen_ok=1; `deep_coverage` likewise with deep_ok=1.
+
+### 4.5 Alias detection (`store_aliases`, B)
+Two stores are aliases when, over the (keyword, day) queries where **both** have `first_screen_ok=1` and **total > 0**, at least 95% have identical rows (position, product_id, price, in_stock, sponsored), and there are at least 20 such queries. **Empty results are excluded**: on the real data every Pune pair is "identical" on its 14 empty matcha queries, so including them gives false matches (source: serp() ground truth). Canonical = the lexicographically smallest store_id in the group. lat/lng equality is recorded as supporting evidence only.
+
+### 4.6 Data-quality checks that only warn (`check_results`)
+- `valid_empty` for a (store, keyword) that returned results on other days → `warn` "unexpected empty".
+- A query's page-1 `total` changed between retries → `warn`.
+- The accepted-row count for a day differs > 20% from the median day → `warn`.
 
 ## 5. Metric definitions (C implements them in `part2/analytics/`. They may not be redefined)
 
@@ -183,8 +205,11 @@ Common rules:
 | **First-screen presence** | measured observations where the brand has ≥ 1 organic row in 1–8 | measured observations with total > 0 | a simple "are we there at all" |
 | **Best organic position** | min position of a brand organic row | – | if absent from 1–8 and `deep_ok = 0`, report "> 8 (positions 9+ not measured)" and not a number |
 | **First-screen in-stock rate** | brand rows in 1–8 with `in_stock = 1` | brand rows in 1–8 | |
-| **Persistent stock-out** | (product_id, canonical store) OOS in **all** its observed listings on each of ≥ 3 consecutive measured days ending on the latest measured day → `alert`. Exactly 2 → `watch` | – | Threshold validated on the data (D-11). Return `since` = the first day of the streak |
+| **Persistent stock-out** | (product_id, canonical store) OOS in **all** its observed listings on each of ≥ 3 consecutive *observed* days ending on the latest day it was observed, and that day is the latest data day → `alert`. Exactly 2 → `watch`. A day on which the product wasn't observed at that store (absent or unmeasured) is skipped and doesn't break or extend the streak | – | Uses all positions, not just 1–8. Threshold validated on the data (D-11). Returns `since` = first day of the streak and the keywords where it was listed |
 | **Competitor share** | the same two share metrics, per other brand | | |
+| **Competitor `since`** | For a brand gaining share in a scope: the first day of the trailing run of days (ending at the period end) on which its daily share exceeded the **maximum** daily share it had in the comparison period | – | Our heuristic, labelled as such. null if no such run |
+
+All share-type values are fractions in [0,1]. **Every op returns its deltas precomputed** (`delta_pp`, in percentage points), so the LLM never does arithmetic. These are our working definitions ("first-screen share of organic slots"), not an industry standard, and the page says so.
 
 **Headline message** (dashboard, rule-based, no LLM): the largest volume-weighted change in organic share between the last 7 days and the previous 7. Name the keyword × city/store and the brand that gained the most of those slots, and attach any `alert` stock-out in the same scope. If coverage < 0.8, prefix it with the coverage warning.
 
@@ -208,9 +233,13 @@ slot_changes(keyword, a_start, a_end, b_start, b_end, store=None, city=None)
                                    -> which brands gained/lost first-screen slots
 stock_issues(start, end, stores=None, brand="Peakfuel")
                                    -> persistent stock-outs with since-date, keywords affected
+daily_series(start, end, metric="organic_share"|"sponsored_share"|"presence"|"in_stock_rate",
+             keywords=None, stores=None, city=None, brand="Peakfuel")
+                                   -> one value per day (null + reason for unmeasured days); sparklines and "up or down"
 coverage(start, end)               -> query_coverage / day_trust summary, aliases, not-measured list
 list_scope()                       -> valid stores, cities, keywords, brands, day range (for validation)
 ```
+`slot_changes` and `competitors` return `since` (§5) for each gaining brand.
 
 Return envelope (every op):
 ```json
@@ -234,16 +263,39 @@ Argument validation: unknown store/keyword/city/brand, or a day outside the data
 | `GET /api/stock?day=` | persistent stock-outs |
 | `GET /api/competitors?day=` | top brands by organic and sponsored share, Δ |
 | `GET /api/coverage` | day_trust, not-measured list, aliases |
-| `POST /api/ask {"question": "..."}` | `{"answer", "mode": "llm"|"fallback", "tool_calls": [envelopes], "verified": bool, "unverified_numbers": []}` |
+| `GET /api/series?metric=&keyword=&city=&store=` | `daily_series` envelope |
+| `POST /api/ask {"question": "..."}` | `{"answer", "mode": "llm"|"fallback", "provider": "gemini"|"anthropic"|"openai"|null, "model", "tool_calls": [envelopes], "verified": bool, "unverified_numbers": []}` |
+
+### 7.1 Ask-box numeric verifier (C)
+A number in the answer is **allowed** if it matches, after rounding to the displayed precision and fraction↔% conversion, any number in: this turn's tool envelopes (values, deltas, coverage, scope, dates), the user's question, or the fixed vocabulary (first screen "1–8", "7 days", "14 days"). Dates are normalised before matching. Anything else → `verified: false`, the templated answer is returned instead, and `unverified_numbers` lists the offenders.
 
 ## 8. Fixture database (coordinator, COORD-02)
 
-`build_fixture_db.py` imports `quickshelf_mock.serp()` and writes **every table above** for all 12 × 12 × 14, then injects:
-- a persistent 502 (pages 2–3 gave up → `partial`)
-- a soft-empty that was later retried OK
-- a `store_mismatch` → `suspicious`
-- one `failed` page 1
-- `valid_empty` (matcha powder in Pune)
-- S07 aliased to S03
+`tests/fixtures/build_fixture_db.py` imports `quickshelf_mock.serp()` (test-only ground truth, hard rule 1) and writes **every table above** for every store × keyword × day, as if a perfect crawl had run. It then injects the failure cases below.
 
-C builds against it. B's integration test asserts that the real crawl produces the **same `query_coverage` statuses** for the same kinds of situation.
+- **No hardcoded scenario IDs** (D-25, D-26). Injection cells are picked by a seeded RNG (`--seed`, default 7) from the stores, keywords and days, restricted to cells where the case makes sense (for example, a persistent 502 needs `total > 8`).
+- Cases that arise naturally from `serp()` (`valid_empty`, an alias) are **not** injected. The builder finds them, asserts that at least one of each exists, and fails loudly otherwise.
+- Everything injected or found goes into `data/fixture_manifest.json`: `{"seed", "cases": [{"case", "store_id", "keyword", "day", "page", "expected_status"}], "aliases": [...], "valid_empty": [...]}`. Tests read the manifest; they never name cells themselves.
+
+Injected cases (all six `query_coverage` statuses must be present):
+- a persistent 502: pages 2+ `gave_up` (`upstream_error`) → `partial`
+- a soft-empty attempt later retried OK → `complete` (fetch_log shows both attempts)
+- a `store_mismatch` on page 1 → `suspicious`
+- a page-1 `gave_up` on transient errors → `failed`
+- a cell with no finished task (`pending`) → `not_collected`
+- page 1 `done`, a later page still `pending` → `partial`, reason `crawl incomplete`
+- found, not injected: `valid_empty` and an alias
+
+C builds against it. B's quality tests assert that `part2.quality` reproduces the manifest's `expected_status` for every case.
+
+## 9. Test expectations (D-25)
+
+Tests and evals never hardcode store IDs, days, brands or products that describe the scenarios. They get expectations at run time from:
+- the API or the DB's reference tables (which stores, keywords and days exist);
+- `quickshelf_mock.serp()` (the content every accepted page must have, and which stores are aliases, computed in the test by comparing serp() outputs over non-empty queries);
+- independent SQL written in the test (metric values; for example "the brand with the largest sponsored-share gain" is found by SQL, then asked about);
+- `data/fixture_manifest.json` (fixture cases).
+
+Out-of-data trick inputs (a city not in the data, a date after the range, a made-up brand) are checked against `list_scope()` at run time before use.
+
+`tests/integration/test_no_hidden_config.py` (COORD-08) fails if any file under `part2/` or `tests/` references `_BLOB`, `_cfg` or `_C[`. It builds those patterns by concatenation so that it doesn't match itself.

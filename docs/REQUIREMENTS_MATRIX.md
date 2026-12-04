@@ -6,7 +6,7 @@
 | P1-2 | 3 addresses × 10 keywords (brief) | counts rows | A-03 | 30 searches attempted; per-cell outcome in METHODOLOGY | NOT_STARTED |
 | P1-3 | Use the endpoints the app calls, not browser driving (brief) | reads the code | A-02 | The code uses HTTP only; no Selenium/Playwright in the collection path | NOT_STARTED |
 | P1-4 | Our code pulls the data, not copied by hand (brief) | runs/reads the code | A-03 | `collect.py` reproduces the raw files | NOT_STARTED |
-| P1-5 | CSV columns: locality, keyword, position, product, brand, sponsored (yes/no), price, in stock, units available, store_id, crawled_at (brief) | opens the CSV | A-04 | `verify.py` asserts the exact header and the yes/no values | NOT_STARTED |
+| P1-5 | CSV columns: locality, keyword, position, product, brand, sponsored (yes/no), price, in stock, units available, store_id, crawled_at (brief) | opens the CSV | A-04 | `verify.py` asserts the exact header (D-29) and the yes/no values | NOT_STARTED |
 | P1-6 | Code and a few raw responses (brief) | looks in the repo | A-03 | `part1_zepto/raw/` has redacted samples | NOT_STARTED |
 | P1-7 | Half page: how we got it and how we checked it (brief) | reads it | A-05 | METHODOLOGY.md, under 1 page | NOT_STARTED |
 | P1-8 | Plus: built like a daily crawl; rate limits, retries, sessions, bot checks, location; what we couldn't get (brief) | reads it | A-05 | Each topic covered with facts | NOT_STARTED |
@@ -20,11 +20,15 @@
 | P2-8 | Model key from an env var (brief) | sets their key | C-03 | `grep` finds no keys; `.env.example` | NOT_STARTED |
 | P2-9 | Handle 429 / Retry-After; failures that aren't loud (API doc) | watches /health | B-01 | Unit tests; 429 count stays modest | NOT_STARTED |
 | P2-10 | `total` is always present on a valid response; total 0 is legitimate (API doc) | – | B-01 | soft_empty vs valid_empty tests | NOT_STARTED |
+| P2-11 | All 14 days via `day`, pages 1–3 at most (API doc) | – | B-02 | 2,016 queries planned; `total > 24` → malformed | NOT_STARTED |
+| P2-12 | "Each piece feeding the next" (brief) | runs the README in order | COORD-04 | Dashboard and ask-box read only what crawler + quality wrote; no separate data path | NOT_STARTED |
+| P2-13 | Crawler works on the evaluator's machine and maybe their config (implicit: "we run your code") | runs it | B / D | Cross-platform kill test; nothing hardcoded from the config (R-14, R-15, R-19); COORD-08 guard test green | NOT_STARTED |
+| P1-9 | `price` = selling price shown to the shopper; MRP noted in METHODOLOGY if also available (brief, implied) | reads the CSV | A-04 | METHODOLOGY states which field | NOT_STARTED |
 | BG-1 | First screen = positions 1–8 (background) | – | C-01 | Metric definitions | NOT_STARTED |
 | BG-2 | Keep organic and sponsored apart; no single combined number (background) | – | C-01/02 | No combined metric exists | NOT_STARTED |
 | BG-3 | Weight by search volume (background) | – | C-01 | Test of the weighting maths | NOT_STARTED |
 | BG-4 | Check stock before blaming competition (background) | – | C-01/02 | stock_issues shown next to the drops | NOT_STARTED |
-| BG-5 | Competitors: who took my slots, where, since when (background) | – | C-01 | slot_changes op | NOT_STARTED |
+| BG-5 | Competitors: who took my slots, where, **since when** (background) | – | C-01 | slot_changes returns `since` (INTERFACES §5); test: the `since` for the brand with the largest share gain (found by SQL at run time, D-25) matches independent SQL | NOT_STARTED |
 | BG-6 | Unmeasured is never shown as zero (background) | – | C-01/02/03 | Tests on the fixture's failed/suspicious cells | NOT_STARTED |
 | BG-7 | One clear message; 30 seconds (background) | – | C-02 | The headline sentence is generated from data | NOT_STARTED |
 | S-1 | README: how to run (brief) | runs it | COORD-06 | Fresh-clone run | NOT_STARTED |
