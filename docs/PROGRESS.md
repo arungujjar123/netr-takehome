@@ -40,3 +40,8 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - D-29 changed by you: the CSV header uses the brief's names verbatim (`in stock`, `units available`); DECISIONS and A_ZEPTO.md updated.
 - Checked: C_FRONTEND.md and INTERFACES.md point to `tests.fixtures.build_fixture_db`; no `part2/shared/fixtures` references remain.
 - Committed on `coord/review-fixes` and pushed. Not merged to main.
+
+### 2026-12-04 · coordinator · review round 2 (your fixes)
+- D-30: one urllib adapter module, three providers (Gemini P0 live, Anthropic P0 mocked tests, OpenAI P1 = new task C-06). Selection by `NETR_LLM_PROVIDER` or the first key found (Gemini, Anthropic, OpenAI). Evals default to fallback; `NETR_LLM_EVALS=1` opts in. No Part 1 data or secrets go to any LLM. D-08/D-21 provider parts superseded. Updated: INTERFACES §2 env vars and `/api/ask` (+provider, model), ARCHITECTURE §4, MASTER_PLAN C-03/C-04/C-06, R-08, R-09, R-21, R-22, checklist, C and A prompts.
+- PROBE_FINDINGS §3: per-keyword strength row deleted (computed after the decode).
+- D-16 marked superseded by D-24. D-24 and PROBE_FINDINGS §4 corrected: the "moved path inactive" claim was a pre-decode overclaim from the probe, not a config fact. D-15 now names reviewer task D-01 explicitly.

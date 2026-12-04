@@ -39,7 +39,7 @@ Rule: a session edits **only** its own paths. Anything shared goes through the c
 
 ## 2. Runtime and commands (frozen)
 
-- Python 3.10+. **Standard library only**, with one exception: the LLM call may use the official SDK, *or* raw `urllib`. C decides and records it in DECISIONS.
+- Python 3.10+. **Standard library only**, no exceptions: the LLM providers are called over `urllib` (D-30).
 - Tests: `python -m unittest discover -s tests -t .`. They have to run without an API key. Every package dir under `part2/` and `tests/` has an `__init__.py`.
 - **Cross-platform** (we develop on Windows, the evaluator probably uses macOS/Linux): kill tests use `subprocess.Popen.kill()` (SIGKILL on POSIX, TerminateProcess on Windows); paths via `pathlib`; no shell-specific commands in code. The README shows `python` and notes `py` (Windows launcher) and `python3` (macOS/Linux).
 - The crawl prints progress (pages done/pending/gave_up, req/s) every ~5 s so the evaluator can see where to kill it. Expected full crawl ≈ 10–12 min at 10 rps.
@@ -62,9 +62,13 @@ Environment variables (`.env.example`):
 |---|---|---|
 | `NETR_DB_PATH` | `data/quickshelf.db` | all |
 | `QUICKSHELF_BASE_URL` | `http://127.0.0.1:8765` | B |
-| `ANTHROPIC_API_KEY` | (none). The ask-box falls back to deterministic mode | C |
-| `NETR_LLM_MODEL` | `claude-sonnet-5-5` | C |
-| `NETR_LLM_PROVIDER` | `anthropic` (D-08 decided). `openai` only once the P1 adapter lands; then picked automatically if only `OPENAI_API_KEY` is set | C |
+| `GEMINI_API_KEY` | (none). Gemini, P0, the provider we test live | C |
+| `ANTHROPIC_API_KEY` | (none). Anthropic, P0, tested against mocked responses | C |
+| `OPENAI_API_KEY` | (none). OpenAI, P1 (C-06), tested against mocked responses | C |
+| `NETR_LLM_PROVIDER` | unset → the first key found in the order Gemini, Anthropic, OpenAI; no key → deterministic fallback. Values: `gemini`, `anthropic`, `openai`, `fallback` | C |
+| `NETR_LLM_MODEL` | unset → the per-provider default, taken by C from each provider's official docs and recorded in D-30 | C |
+| `NETR_LLM_EVALS` | unset → evals run in fallback mode only. `1` adds an LLM-mode run | C |
+| `NETR_LLM_EVAL_DELAY_S` | `4`. Seconds between LLM calls in an LLM-mode eval run (free-tier limits) | C |
 | `NETR_SLOW_TESTS` | unset. `1` enables the full-size kill test | tests |
 
 ## 3. SQLite schema (`part2/shared/schema.sql`)
@@ -260,7 +264,7 @@ Argument validation: unknown store/keyword/city/brand, or a day outside the data
 | `GET /api/competitors?day=` | top brands by organic and sponsored share, Δ |
 | `GET /api/coverage` | day_trust, not-measured list, aliases |
 | `GET /api/series?metric=&keyword=&city=&store=` | `daily_series` envelope |
-| `POST /api/ask {"question": "..."}` | `{"answer", "mode": "llm"|"fallback", "tool_calls": [envelopes], "verified": bool, "unverified_numbers": []}` |
+| `POST /api/ask {"question": "..."}` | `{"answer", "mode": "llm"|"fallback", "provider": "gemini"|"anthropic"|"openai"|null, "model", "tool_calls": [envelopes], "verified": bool, "unverified_numbers": []}` |
 
 ### 7.1 Ask-box numeric verifier (C)
 A number in the answer is **allowed** if it matches, after rounding to the displayed precision and fraction↔% conversion, any number in: this turn's tool envelopes (values, deltas, coverage, scope, dates), the user's question, or the fixed vocabulary (first screen "1–8", "7 days", "14 days"). Dates are normalised before matching. Anything else → `verified: false`, the templated answer is returned instead, and `unverified_numbers` lists the offenders.

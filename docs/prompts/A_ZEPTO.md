@@ -46,6 +46,7 @@ INTEGRITY RULES
 - Do not bypass security controls: no captcha solving, no account farming, no proxy rotation. If blocked, stop and report it (R-01).
 - An HTTP 200 is not proof. Check that the location and store actually changed between localities.
 - Never commit cookies, tokens, phone numbers or HAR files. Redact the committed raw samples.
+- Never send Zepto data, HAR contents or secrets to any LLM API (D-30).
 - Do not claim coverage you haven't demonstrated. Do not report completion if collection couldn't actually be executed.
 
 OWNERSHIP: only `part1_zepto/**`. Never touch `part2/`, `docs/` (send doc changes to the coordinator) or `assignment/`.

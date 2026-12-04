@@ -16,7 +16,7 @@ part2/analytics  (allowlisted read ops, metric definitions, coverage envelope)
       └──► part2/askbox     (LLM picks op+args → ops execute → LLM writes → numeric verifier; fallback w/o key)
 ```
 
-**Why this shape.** The evaluator runs it on a laptop, so there's nothing to install apart from the LLM SDK. A single SQLite file is enough at about 6k pages. Transactions give us resumability almost for free. Storing raw evidence in the same transaction means a row can never exist without its raw response.
+**Why this shape.** The evaluator runs it on a laptop, so there's nothing to install: the LLM is called over stdlib `urllib` (D-30). A single SQLite file is enough at about 6k pages. Transactions give us resumability almost for free. Storing raw evidence in the same transaction means a row can never exist without its raw response.
 
 ## 2. QuickShelf server, verified behaviour
 Source: reading `quickshelf_mock.py`, plus a full probe crawl on 2026-12-04 (`docs/PROBE_FINDINGS.md`, every fact source-tagged). Nothing in this table comes from the hidden config (D-24).
@@ -58,6 +58,7 @@ Assumptions that aren't verified, and are therefore not relied on: that the serv
 4. **Numeric verifier**: extract every number from the answer. Each must match a number in that turn's tool results, within rounding. If any doesn't, return the deterministic templated answer and flag it.
 5. The UI shows the answer, a "how we got this" drawer (ops, args, scope, coverage, caveats, SQL) and the mode (llm or fallback).
 6. **Fallback with no key**: a rule-based parser (keyword, store, city, period and intent matched against `list_scope()`), the same ops, and a templated answer.
+7. **Providers (D-30)**: one adapter module, three providers (Gemini, Anthropic, OpenAI) behind the same tool-calling interface, picked by `NETR_LLM_PROVIDER` or the first key present (Gemini → Anthropic → OpenAI). Only crawl-derived analytics and the user's question are sent; never Part 1 data or secrets.
 
 How we know it's right: evals with expected values from independent SQL, cross-checked against `quickshelf_mock.serp()`; honesty cases; the verifier; and visible evidence.
 

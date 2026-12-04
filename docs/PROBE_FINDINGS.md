@@ -48,8 +48,8 @@ Code must detect these generically and must **never hardcode** them.
 | Peakfuel **P001** out of stock in **S04 and S05**, 4 consecutive days ending 2026-11-14 | All its listings are OOS on each of those days | probe data |
 | Random OOS noise | Longest OOS streak across 528 (product, store) pairs: 0 → 254, 1 → 243, 2 → 28, 3 → 1, 4 → 2. **≥ 3 consecutive days ending on the latest day flags only P001 in S04/S05.** 2-day streaks are common noise, so show them at most as "watch" | probe data |
 | The effect is stronger per keyword than at city level | Drill-down by keyword × city is needed | probe data |
-| Per-keyword strength (Peakfuel organic first-screen share, Bengaluru, canonical stores, unweighted) | protein bar ≈ 0.42 on Nov 1–10 → 0.22–0.28 on Nov 11–14; energy bar ≈ 0.52 → 0.22–0.31; Pune flat; oats flat in both | serp() ground truth. **Provenance warning:** computed by the earlier coordinator *after* it had decoded the config, so the choice of keywords may have been guided by it. **Unverified until C-05 reproduces it** through the analytics ops on the real crawl. Don't use it in tests |
 
 ## 4. Removed in the 2026-12-04 audit (D-24)
-- "The moved path is inactive/disabled in this config" (twice here, once in ARCHITECTURE). It was known only from the decoded config. Replaced with "0 observed".
+- "The moved path is inactive/disabled in this config" (twice here, once in ARCHITECTURE). This did **not** come from the decoded config: the planning session wrote it from the probe (0 mismatches observed) before any decode. It was an overclaim, since 0 observed doesn't prove the path is off. Reworded to "0 observed".
+- The per-keyword signal-strength row (§3). It was computed after the decode, so it isn't kept even with a warning. C-05 measures per-keyword effects from the real crawl.
 - The disclosure line pointing at D-16 is superseded by D-24.

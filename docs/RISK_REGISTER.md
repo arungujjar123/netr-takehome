@@ -9,8 +9,8 @@
 | R-05 | Ask-box invents or misstates numbers under the evaluator's own questions | High | High | Allowlisted ops; numeric verifier; honesty evals; fallback | C | Open |
 | R-06 | B and C diverge on schema or semantics | Medium | High | Contract-v1 + fixture; schema changes only through the coordinator; B's test matches the fixture statuses | Coord | Open |
 | R-07 | Double-counting S07/S03 | High if ignored | Medium | Alias detection plus canonical-store joins | B / C | Open |
-| R-08 | Evaluator's provider/key differs from ours | Medium | Medium | Env-var config; deterministic fallback; optional second adapter (D-08) | C | Open |
-| R-09 | README commands don't work on a clean machine | Medium | High | Fresh-clone run by D and the coordinator; no non-stdlib deps except the LLM | Coord | Open |
+| R-08 | Evaluator's provider/key differs from ours | Medium | Medium | Env-var config; three adapters (Gemini, Anthropic, OpenAI) and the deterministic fallback (D-30) | C | Open |
+| R-09 | README commands don't work on a clean machine | Medium | High | Fresh-clone run by D and the coordinator; no non-stdlib deps at all (the LLM goes over `urllib`, D-30) | Coord | Open |
 | R-10 | Scope creep / an over-built dashboard | Medium | Medium | MASTER_PLAN §6; coordinator rejects untraced tasks | Coord | Open |
 | R-11 | Secrets leak (Zepto cookies/tokens in HAR or raw files; API key) | Medium | High | `.gitignore` har/ and .env; redaction step; grep in the checklist | A / Coord | Open |
 | R-12 | Missing chat logs at submission | Low | Medium | Export logs from every session on Day 4 (checklist) | Coord | Open |
@@ -22,3 +22,5 @@
 | R-18 | The day_trust rule mislabels the 502 day | Was certain (draft bug) | Medium | D-19; B-04 test asserts generically that a day with any partial/failed query isn't `trusted` (D-25) | B | Open |
 | R-19 | Config facts leak into code, tests or docs (a real risk, since the blob was decoded once, D-24) | Medium | High (invalidates generic detection; visible in the logs) | Hard rules 1–2; source tags in PROBE_FINDINGS; D-25; COORD-08 guard test; D greps `part2/` and `tests/` for scenario IDs | Coord / D | Open |
 | R-20 | The full-size kill test (~10 min) is too slow to run routinely, so it quietly stops being run | Medium | Medium | D-27: scoped kill test in the default suite; full-size one with `NETR_SLOW_TESTS=1`, output recorded at B-02 and COORD-04 | B / Coord | Open |
+| R-21 | Free-tier Gemini limits (requests per minute or day) break the live demo or an LLM-mode eval run | High | Medium | Evals default to fallback mode; LLM mode is opt-in (`NETR_LLM_EVALS=1`) with a delay between calls; a provider 429 degrades to the labelled fallback answer, never an error page | C | Open |
+| R-22 | The Anthropic and OpenAI adapters were never tested live, and the evaluator may use one of them | Medium | High | Unit tests on mocked responses shaped like the official docs; request formats checked against the official docs; the README says plainly that only Gemini was tested live; any adapter failure falls back to the deterministic answer | C | Open |

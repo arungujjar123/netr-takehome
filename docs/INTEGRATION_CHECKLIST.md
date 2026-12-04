@@ -3,7 +3,7 @@
 Tick only with evidence (a command plus its output in PROGRESS.md).
 
 ## Integration (COORD-04), from a fresh clone
-- [ ] `git clone … && cd …`. No install needed (stdlib only; the LLM is called through `urllib`, D-21)
+- [ ] `git clone … && cd …`. No install needed (stdlib only; the LLM is called through `urllib`, D-30)
 - [ ] `python quickshelf_mock.py` (terminal 1)
 - [ ] `python -m part2.collector crawl`: hard-kill it twice mid-run (Ctrl+C **and** a force kill: `Stop-Process -Id <pid> -Force` in PowerShell; the automated equivalent is the `Popen.kill()` kill test), restart, and it finishes
 - [ ] `python -m part2.collector status`: every page is done or gave_up with a reason; gave_up matches the known 502 set
@@ -12,8 +12,8 @@ Tick only with evidence (a command plus its output in PROGRESS.md).
 - [ ] `status` shows 5,602 done / 110 gave_up (supplied config; source: serp() ground truth + probe data)
 - [ ] `python -m part2.quality run`: query_coverage has one row per store × keyword × day (2,016 for the supplied config); aliases equal those computed from `serp()`; no day with partial queries is `trusted` (supplied config: one alias S07→S03, 2026-11-09 `degraded`)
 - [ ] `python -m part2.dashboard` opens; headline, tables, stock, competitors, coverage banner render; "—, not measured" appears where it should
-- [ ] `python -m part2.askbox "how did we do on protein bar this week?"` works **with no key** (fallback) and **with a key** (llm)
-- [ ] `python -m part2.askbox.evals`: pass rate reported for both modes
+- [ ] `python -m part2.askbox "how did we do on protein bar this week?"` works **with no key** (fallback) and **with `GEMINI_API_KEY`** (llm, live). Anthropic/OpenAI: mocked-response tests green
+- [ ] `python -m part2.askbox.evals`: fallback pass rate reported; one opt-in LLM run (`NETR_LLM_EVALS=1`, Gemini) recorded in PROGRESS
 - [ ] `python -m unittest discover -s tests -t .` is green with no key set
 - [ ] The full-size kill test (`$env:NETR_SLOW_TESTS='1'` in PowerShell) has been run once, with its output in PROGRESS (D-27)
 - [ ] `tests/integration/test_no_hidden_config.py` passes (COORD-08)
