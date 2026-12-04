@@ -14,3 +14,15 @@ It crawled every store × keyword × day and followed `has_next`.
 | Legit empty (`total: 0`) | matcha powder in all Pune stores (S08–S12): 5 store-keyword pairs × 14 days |
 | Slow (>5 s) | Only S10 (151 requests). A timeout of about 12 s works |
 | S03 vs S07 | Identical page 1 in 42 of 42 samples, with the same lat/lng. **S07 is an alias of S03, so count it once** |
+
+## Business signals visible in the probe data (computed from responses, not from `_BLOB`)
+These are **expected findings** for tests and evals. Code must detect them generically and must **never hardcode** them.
+
+| Signal | Evidence |
+|---|---|
+| Peakfuel organic first-screen share drops in **Bengaluru from about 2026-11-11** | City mean (unweighted): ~0.35–0.38 on Nov 1–10 → 0.30–0.34 on Nov 11–14. Pune is flat at ~0.37–0.42 |
+| **Brawn** sponsored-slot share rises in Bengaluru from about 2026-11-11 | Top sponsored brand's share is ~0.21–0.27 before, 0.28–0.36 after (Brawn) |
+| Peakfuel **P001** out of stock in **S04 and S05**, 4 consecutive days ending 2026-11-14 | All its listings are OOS on each day |
+| Random OOS noise | Across 528 (product, store) pairs, the longest OOS streak was: 0 → 254, 1 → 243, 2 → 28, 3 → 1, 4 → 2. **A threshold of ≥ 3 consecutive days ending on the latest day flags only P001 in S04/S05.** A 2-day streak is common noise, so show it at most as "watch" |
+
+The effect is stronger per keyword than at city level, since the push hits only some keywords. Drill-down by keyword × city is needed.

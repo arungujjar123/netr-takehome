@@ -85,7 +85,9 @@ CREATE TABLE IF NOT EXISTS crawl_tasks (           -- one row per PAGE; the resu
 CREATE TABLE IF NOT EXISTS fetch_log (             -- one row per HTTP ATTEMPT, never deleted
   fetch_id INTEGER PRIMARY KEY, run_id INTEGER, store_id TEXT, keyword TEXT, day TEXT, page INTEGER,
   attempt INTEGER, http_status INTEGER, outcome TEXT NOT NULL, detail TEXT,
-  latency_ms INTEGER, fetched_at TEXT NOT NULL);
+  latency_ms INTEGER, fetched_at TEXT NOT NULL,
+  CHECK (outcome IN ('ok','valid_empty','rate_limited','server_error','upstream_error','timeout','network_error',
+                     'soft_empty','store_mismatch','malformed','bad_request')));
 
 CREATE TABLE IF NOT EXISTS raw_responses (         -- raw evidence, written in the same txn as fetch_log
   fetch_id INTEGER PRIMARY KEY REFERENCES fetch_log(fetch_id), headers TEXT, body TEXT);
@@ -181,8 +183,10 @@ Common rules:
 | **First-screen presence** | measured observations where the brand has ≥ 1 organic row in 1–8 | measured observations with total > 0 | a simple "are we there at all" |
 | **Best organic position** | min position of a brand organic row | – | if absent from 1–8 and `deep_ok = 0`, report "> 8 (positions 9+ not measured)" and not a number |
 | **First-screen in-stock rate** | brand rows in 1–8 with `in_stock = 1` | brand rows in 1–8 | |
-| **Persistent stock-out** | (product_id, canonical store) OOS in **all** its observed listings on each of ≥ 3 consecutive measured days, including the latest day | – | single-day OOS is noise (~8% random), so it's not alerted |
+| **Persistent stock-out** | (product_id, canonical store) OOS in **all** its observed listings on each of ≥ 3 consecutive measured days ending on the latest measured day → `alert`. Exactly 2 → `watch` | – | Threshold validated on the data (D-11). Return `since` = the first day of the streak |
 | **Competitor share** | the same two share metrics, per other brand | | |
+
+**Headline message** (dashboard, rule-based, no LLM): the largest volume-weighted change in organic share between the last 7 days and the previous 7. Name the keyword × city/store and the brand that gained the most of those slots, and attach any `alert` stock-out in the same scope. If coverage < 0.8, prefix it with the coverage warning.
 
 Periods: anchor = **D = the latest day with data** (2026-11-14), **not the wall clock**.
 - "yesterday/latest" = D.
