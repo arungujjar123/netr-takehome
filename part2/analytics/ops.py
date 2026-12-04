@@ -115,6 +115,53 @@ def _r4(x):
     return None if x is None else round(x, 4)
 
 
+# ---- display strings (R-05): the LLM copies these verbatim instead of rounding numbers itself
+SHARE_FIELDS = ("value", "baseline", "a", "b", "comparison_max")
+
+
+def fmt_pct(x, dp=1):
+    return None if x is None else f"{x * 100:.{dp}f}%"
+
+
+def fmt_pp(x, dp=1):
+    if x is None:
+        return None
+    sign = "+" if x > 0 else "−" if x < 0 else "±"
+    return f"{sign}{abs(x):.{dp}f} pp"
+
+
+def coverage_display(cov):
+    e, m, wc = cov.get("expected_obs"), cov.get("measured_obs"), cov.get("weighted_coverage")
+    if not m or wc is None:
+        return f"{m or 0} of {e} searches measured"
+    return f"{m} of {e} searches measured ({wc * 100:.1f}% volume-weighted)"
+
+
+def add_displays(obj):
+    """Adds <field>_display next to every share fraction, delta_display next to every delta_pp, and display to every
+    coverage block, recursively and in place. Integers (positions, counts) and dicts that already carry a display
+    (best_organic_position) are left alone. Returns obj."""
+    if isinstance(obj, list):
+        for x in obj:
+            add_displays(x)
+    elif isinstance(obj, dict):
+        if "expected_obs" in obj and "measured_obs" in obj:
+            obj["display"] = coverage_display(obj)
+        elif "display" not in obj:
+            for k in SHARE_FIELDS:
+                v = obj.get(k)
+                if isinstance(v, float):
+                    obj[f"{k}_display"] = fmt_pct(v)
+        for k in [k for k in obj if k == "delta_pp" or k.endswith("_delta_pp")]:
+            v = obj[k]
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                obj["delta_display" if k == "delta_pp" else k[:-3] + "_display"] = fmt_pp(v)
+        for v in list(obj.values()):
+            if isinstance(v, (dict, list)):
+                add_displays(v)
+    return obj
+
+
 def delta_pp(a, b):
     """(a - b) in percentage points, 2 decimals; None if either side is missing."""
     if a is None or b is None:
@@ -485,7 +532,7 @@ class Ops:
                  "keywords": list(keywords), "excluded_aliases": list(excluded)}
         if city:
             scope["city"] = city
-        return {"op": op, "args": args, "scope": scope, "value": value, "coverage": cov,
+        return {"op": op, "args": args, "scope": scope, "value": add_displays(value), "coverage": add_displays(cov),
                 "caveats": caveats, "sql": list(SQL_ALL) + list(extra_sql)}
 
     def _baseline_days(self, days):

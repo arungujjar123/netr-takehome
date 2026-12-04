@@ -5,7 +5,7 @@ import unittest
 
 from part2.analytics.ops import Ops
 from part2.askbox import providers as P
-from part2.askbox.agent import Asker
+from part2.askbox.agent import Asker, coverage_addendum
 from part2.askbox.fallback import pct, pp
 from part2.askbox.evals import indep_sql as X
 from part2.shared.config import LLMSettings, select_llm
@@ -69,6 +69,17 @@ class AgentTest(unittest.TestCase):
             self.assertEqual(r["answer"], text)
             self.assertEqual([c["op"] for c in r["tool_calls"]], ["visibility"])
             self.assertEqual(len(t.requests), 2)
+
+    def test_llm_answer_without_coverage_gets_it_appended(self):
+        env, text = self._good_text()
+        bare = text.split(";")[0] + "."
+        args = {"start": env["args"]["start"], "end": env["args"]["end"], "keywords": ["protein bar"]}
+        a, _ = self.asker("gemini", [F.gemini_call("visibility", args), F.gemini_text(bare)])
+        r = a.ask("how did we do on protein bar this week?")
+        self.assertEqual((r["mode"], r["verified"]), ("llm", True))
+        self.assertTrue(r["answer"].startswith(bare))
+        self.assertIn("Coverage: " + env["coverage"]["display"], r["answer"])
+        self.assertIn("coverage statement added", r["note"])
 
     def test_hallucinated_number_falls_back_unverified(self):
         env, text = self._good_text()
@@ -148,6 +159,48 @@ class AgentTest(unittest.TestCase):
         sysmsg = t.requests[0]["body"]["system"]
         self.assertIn(self.P["D"], sysmsg)
         self.assertIn("never zero", sysmsg)
+
+
+class CoverageAddendumTest(unittest.TestCase):
+    """R-05 / D-32: coverage is enforced in code. Neutral envelope, no DB."""
+    ENV = {"op": "visibility", "value": {}, "coverage": {
+        "expected_obs": 20, "measured_obs": 19, "weighted_coverage": 0.95,
+        "display": "19 of 20 searches measured (95.0% volume-weighted)", "not_measured_count": 1,
+        "not_measured": [{"store_id": "S98", "keyword": "kw-a", "day": "2026-01-03", "status": "failed"}],
+        "deep_not_measured_count": 2,
+        "deep_not_measured": [{"store_id": "S99", "keyword": "kw-a", "day": "2026-01-04", "reason": "page 2 gave up"},
+                              {"store_id": "S99", "keyword": "kw-b", "day": "2026-01-04", "reason": "page 2 gave up"}]}}
+
+    def test_missing_statements_are_appended_from_the_envelope(self):
+        text, added = coverage_addendum("Organic share was 30.0%.", [self.ENV])
+        self.assertTrue(added)
+        self.assertIn("Coverage: 19 of 20 searches measured (95.0% volume-weighted).", text)
+        self.assertIn("Not measured: S98 'kw-a' on 2026-01-03 (failed).", text)
+        self.assertIn("Positions 9+ were not measured for 2 searches on 2026-01-04 (page 2 gave up)", text)
+
+    def test_nothing_added_when_the_answer_has_it(self):
+        t = ("Organic share was 30.0%; 19 of 20 searches measured; S98 kw-a was not measured on 2026-01-03; "
+             "positions 9+ not measured on 2026-01-04.")
+        self.assertEqual(coverage_addendum(t, [self.ENV]), (t, False))
+
+    def test_list_scope_never_supplies_coverage(self):
+        # live rerun bug: a refusal after list_scope got the whole-range coverage appended
+        scope_env = {"op": "list_scope", "value": {}, "coverage": dict(self.ENV["coverage"], deep_not_measured=[])}
+        self.assertEqual(coverage_addendum("We don't have data for that city.", [scope_env]),
+                         ("We don't have data for that city.", False))
+        text, added = coverage_addendum("Organic share was 30.0%.", [scope_env, self.ENV])
+        self.assertTrue(added)
+        self.assertIn("19 of 20 searches measured", text)        # from the data envelope, not list_scope
+
+    def test_deep_gap_without_day_list_has_no_empty_dates(self):
+        env = {"op": "visibility", "value": {}, "coverage": dict(self.ENV["coverage"], deep_not_measured=[])}
+        text, _ = coverage_addendum("Organic share was 30.0%.", [env])
+        self.assertIn("Positions 9+ were not measured for 2 searches; the first screen", text)
+        self.assertNotIn(" on ;", text)
+
+    def test_error_envelopes_and_no_coverage_are_ignored(self):
+        self.assertEqual(coverage_addendum("x", [{"op": "visibility", "error": "unknown city"}]), ("x", False))
+        self.assertEqual(coverage_addendum("x", []), ("x", False))
 
 
 class FallbackTrickTest(unittest.TestCase):

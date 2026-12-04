@@ -234,3 +234,12 @@ def store_drops(conn, a, b, brand="Peakfuel"):
         if va is not None and vb is not None:
             out[s] = (va - vb) * 100
     return out
+
+
+def product_titles(conn):
+    """{product_id: most common title}. For checking that an answer names a product by id OR by its title."""
+    out = {}
+    for pid, title, _n in conn.execute("SELECT product_id, title, COUNT(*) AS n FROM serp_rows WHERE title IS NOT NULL "
+                                       "GROUP BY product_id, title ORDER BY product_id, n DESC, title"):
+        out.setdefault(pid, title)
+    return out

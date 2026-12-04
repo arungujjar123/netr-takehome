@@ -78,5 +78,55 @@ class VerifierTest(unittest.TestCase):
         self.assertNotIn("2026", rest)
 
 
+# R-05 metric binding. Neutral fixtures shaped like the three live-run cases (a top-level metric plus a list row whose
+# value happens to round to the model's wrong number). Values only, no scenario ids or dates.
+BIND_ENV = {
+    "op": "visibility", "args": {"start": "2026-01-02", "end": "2026-01-08", "brand": "Brand-Y"},
+    "scope": {"days": ["2026-01-02", "2026-01-08"], "stores": ["S98", "S99"], "keywords": ["kw-a", "kw-b"]},
+    "value": {"brand": "Brand-Y",
+              "organic_share": {"value": 0.2556, "baseline": 0.2468, "delta_pp": 0.88},
+              "sponsored_share": {"value": 0.0659, "baseline": 0.0781, "delta_pp": -1.22},
+              "by_keyword": [{"keyword": "kw-b", "organic_share": {"value": 0.2549, "delta_pp": 0.5},
+                              "sponsored_share": {"value": 0.0649, "delta_pp": -0.4}}]},
+    "coverage": {"expected_obs": 154, "measured_obs": 154, "weighted_coverage": 1.0},
+}
+TIE_ENV = {"op": "visibility", "args": {}, "scope": {"days": ["2026-01-02", "2026-01-08"]},
+           "value": {"organic_share": {"value": 0.3295, "delta_pp": -4.31}},
+           "coverage": {"expected_obs": 10, "measured_obs": 10, "weighted_coverage": 1.0}}
+
+
+class MetricBindingTest(unittest.TestCase):
+    def check(self, text, want, env=BIND_ENV):
+        good, bad = verify(text, [env], "")
+        self.assertEqual(good, want, (text, bad))
+        return bad
+
+    def test_sponsored_value_from_another_row_is_rejected(self):
+        # live case 1: 0.0659 written as 6.5%, which a keyword row (0.0649) would have "justified"
+        bad = self.check("Brand-Y's sponsored first-screen share was 6.5%, down 1.2 pp.", False)
+        self.assertIn("6.5% (not the sponsored_share value)", bad)
+        self.check("Brand-Y's sponsored first-screen share was 6.6%, down 1.2 pp.", True)
+
+    def test_brand_organic_share_misrounded_is_rejected(self):
+        # live case 2: 0.2556 written as 25.5% (the kw-b row is 25.5%)
+        self.check("Brand-Y achieved an organic share of 25.5% (up 0.9 pp).", False)
+        self.check("Brand-Y achieved an organic share of 25.6% (up 0.9 pp).", True)
+
+    def test_rounding_tie_admits_only_the_display_reading(self):
+        # live case 3: 0.3295 is a tie at one decimal; the display string says 33.0%
+        self.check("The organic first-screen share was 32.9% (down 4.3 pp).", False, TIE_ENV)
+        self.check("The organic first-screen share was 33.0% (down 4.3 pp).", True, TIE_ENV)
+
+    def test_row_value_allowed_when_the_row_is_named(self):
+        self.check("On kw-b the sponsored share was 6.5% and organic share 25.5%.", True)
+
+    def test_wrong_metric_rejected(self):
+        self.check("Sponsored share was 25.6%.", False)       # that is the organic value
+
+    def test_unbound_numbers_use_the_general_rule(self):
+        self.check("Brand-Y: 25.6% and 6.6%.", True)               # no metric named: any envelope number
+        self.check("Organic share 25.6%; 154 of 154 searches measured (100.0% volume-weighted).", True)
+
+
 if __name__ == "__main__":
     unittest.main()
