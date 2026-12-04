@@ -1,6 +1,6 @@
 # Prompt for Session C (`netr-frontend`)
 
-Setup (after `contract-v1` and the fixture DB exist): `git worktree add ../netr-part2-ui -b feature/part2-dashboard-askbox contract-v1` → `cd ../netr-part2-ui` → `python -m tests.fixtures.build_fixture_db --out data/fixture.db` → `claude` → `/rename netr-frontend` → paste below.
+Setup (after COORD-01/02/08 are on `main`; `main` contains the `contract-v1` tag plus the fixture builder): `git worktree add ../netr-part2-ui -b feature/part2-dashboard-askbox main` → `cd ../netr-part2-ui` → `python -m tests.fixtures.build_fixture_db --out data/fixture.db` → `claude` → `/rename netr-frontend` → paste below.
 
 ---
 
@@ -52,6 +52,7 @@ BUILD
   7. Trust banner: day_trust and the not-measured list ("—, not measured: reason").
   
   Show definitions on hover or in a footnote. No combined organic+sponsored number anywhere.
+  **Per-metric coverage is always visible (D-32):** a day can be `trusted` (thresholds 0.98) and still contain partial, failed or not-collected queries. Every KPI, table row and ask-box answer shows its own coverage (measured/expected) and names the unmeasured cells, whatever the day verdict.
 - C-03 ask-box (`part2/askbox/`):
   - LLM tool use, where the tools are exactly the ops.
   - **Providers (D-30)**: one small adapter module over `urllib` (no SDK), one tool-calling interface, three providers: Gemini (`GEMINI_API_KEY`, P0, our live test path), Anthropic (`ANTHROPIC_API_KEY`, P0), OpenAI (`OPENAI_API_KEY`, P1 = C-06, Day 3). Selection: `NETR_LLM_PROVIDER` if set, otherwise the first key found in the order Gemini, Anthropic, OpenAI; no key → deterministic fallback. Never hardcode keys.

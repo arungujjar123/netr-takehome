@@ -55,3 +55,16 @@ Each entry: date/time · session · task ID · what was done · **commands run a
   - `get_settings()` → `provider='fallback', api_key=none, reason='no LLM key set'`.
 - A first attempt at the table-listing one-liner failed with `sqlite3.OperationalError: near "table"`. PowerShell had mangled the nested quotes in the command line; the code was fine. Rerun without nested quotes, output above.
 - Branch `coord/contract-v1`, tagged `contract-v1`. Not merged to main (waiting for your OK).
+
+### 2026-12-04 · coordinator · COORD-02 fixture DB + COORD-08 guard test
+- `main` = `560e34a` (normal merge of `coord/contract-v1`); the `contract-v1` tag stays at `d79c502`. Work is on branch `coord/fixture-guard`, **not yet committed**.
+- Files: `tests/fixtures/{__init__.py, build_fixture_db.py}`, `tests/integration/{test_fixture.py, test_no_hidden_config.py}`. Docs: INTERFACES §9 (guard allowlist), D-31, D-32, day-trust wording (MASTER_PLAN B-04, B prompt, checklist, R-18), COORD-02/08 marked COMPLETE.
+- `python -m tests.fixtures.build_fixture_db --out data/fixture.db` (Windows, 1.5 s): complete 1941, failed 1, not_collected 1, partial 2, suspicious 1, valid_empty 70; 2,016 queries, 5,699 accepted pages, 5,713 fetch attempts. Self-check passed.
+- Manifest (seed 7): persistent_502 S05|muesli|2026-11-06 → partial; crawl_incomplete S03|protein bar|2026-11-01 → partial; soft_empty_retried S05|trail mix|2026-11-13 → complete; soft_empty_then_valid_empty S08|matcha powder|2026-11-07 → valid_empty; store_mismatch S01|protein shake|2026-11-09 → suspicious; failed_transient S12|whey protein|2026-11-06 → failed; not_collected S08|granola|2026-11-10 → not_collected. Alias found from serp(): S07→S03 (168/168 identical). 70 valid_empty cells. day_trust: 2026-11-09 degraded (suspicious=1), 13 days trusted. Cells are picked by the RNG; the 2026-11-09 overlap with the real 502 day is chance.
+- Guard plant test, first try: a planted `qm.ALIAS` file written by `Set-Content -Encoding utf8` **passed** the guard. The BOM made `ast.parse` fail and the guard skipped the file silently. Fixed (D-31). Rerun: `AssertionError ... part2\shared\zz_plant.py: line 2: qm.ALIAS` / `FAILED (failures=1)`; plant removed.
+- `python -m unittest discover -s tests -t . -v` (no key set) → `Ran 34 tests in 2.897s` / `OK` before the guard fix, and `Ran 34 tests in 2.826s` / `OK` after it.
+
+### 2026-12-04 · coordinator · COORD-02/08 merged
+- D-32 decided by you: keep 0.98, and per-metric coverage stays visible on trusted days (C prompt updated).
+- B/C worktrees now start from `main`, not the `contract-v1` tag. The tag predates the fixture builder and the guard test, so C couldn't build the fixture from it. The contract files are identical on `main`.
+- Committed on `coord/fixture-guard`, pushed, merged into `main` (normal merge), `main` pushed.
