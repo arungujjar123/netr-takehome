@@ -166,10 +166,15 @@ def aliased_store(conn):
 
 
 def partial_day(conn):
-    """A day containing a not-measured (canonical) cell: -> (day, store_id, keyword, status) or None."""
-    r = conn.execute(f"""WITH {CANON} SELECT q.day, q.store_id, q.keyword, q.status FROM query_coverage q
-        JOIN canon c ON c.store_id = q.store_id WHERE q.first_screen_ok = 0 ORDER BY q.day, q.store_id LIMIT 1""").fetchone()
-    return tuple(r) if r else None
+    """A day with incomplete coverage: -> (day, store_id, keyword, status) or None.
+    Prefers a cell whose first screen was not measured; otherwise a 'partial' cell (positions 9+ not measured),
+    which is the only kind of gap a crawl that finished can have."""
+    for cond in ("q.first_screen_ok = 0", "q.first_screen_ok = 1 AND q.deep_ok = 0"):
+        r = conn.execute(f"""WITH {CANON} SELECT q.day, q.store_id, q.keyword, q.status FROM query_coverage q
+            JOIN canon c ON c.store_id = q.store_id WHERE {cond} ORDER BY q.day, q.store_id, q.keyword LIMIT 1""").fetchone()
+        if r:
+            return tuple(r)
+    return None
 
 
 def brands(conn):

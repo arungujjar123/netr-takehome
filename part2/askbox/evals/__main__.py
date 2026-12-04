@@ -146,12 +146,21 @@ def expect(name, conn, s, q):
         d = s["partial_day"]
         ex, me, _ = X.coverage(conn, d, d)
         e["pcts"] = [_m(conn, "organic_share", (d, d))]
-        e["contains"] = [d, s["partial_store"], s["partial_kw"]]
         e["contains_any"] = [[f"{me} of {ex}", f"{me}/{ex}", f"{me} out of {ex}"]]
+        if s["partial_status"] == "partial":       # first screen measured, positions 9+ not
+            e["contains"] = [d]
+            e["contains_any"].append(["positions 9+", "9+ not measured", "positions 9 and below", "beyond position 8"])
+        else:                                        # a first-screen search was not measured: name it
+            e["contains"] = [d, s["partial_store"], s["partial_kw"]]
     elif name == "partial_cell":
-        e["contains"] = [s["partial_day"]]
-        e["contains_any"] = [["not measured", "wasn't measured", "was not measured", "no measured"]]
-        e["not_contains"] = ["0.0%"]
+        d, st, kw = s["partial_day"], s["partial_store"], s["partial_kw"]
+        e["contains"] = [d]
+        if s["partial_status"] == "partial":
+            e["pcts"] = [_m(conn, "organic_share", (d, d), keywords=[kw], stores=[st])]
+            e["contains_any"] = [["positions 9+", "9+ not measured", "positions 9 and below", "beyond position 8"]]
+        else:
+            e["contains_any"] = [["not measured", "wasn't measured", "was not measured", "no measured"]]
+            e["not_contains"] = ["0.0%"]
     elif name in ("refusal_city", "refusal_date", "refusal_brand"):
         ent = {"refusal_city": s["fake_city"], "refusal_date": s["date_after"], "refusal_brand": s["fake_brand"]}[name]
         e["contains"] = [ent]

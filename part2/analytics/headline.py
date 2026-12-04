@@ -56,10 +56,12 @@ def headline(ops: Ops, day: str | None = None) -> dict:
     if cov["weighted_coverage"] is None or cov["weighted_coverage"] < COVERAGE_OK:
         parts.append(f"Coverage warning: only {cov['measured_obs']} of {cov['expected_obs']} searches measured "
                      f"for this scope.")
-    parts.append(
-        f"{brand}'s organic first-screen share on “{k}” in {city} {'fell' if fell else 'rose'} "
-        f"{abs(org['delta_pp']):.1f} pp to {pct(org['a'])} ({a[0]} to {a[-1]} vs {b[0]} to {b[-1]}), "
-        f"the largest volume-weighted change.")
+    lead = (f"{brand}'s organic first-screen share on “{k}” in {city} {'fell' if fell else 'rose'} "
+            f"{abs(org['delta_pp']):.1f} pp to {pct(org['a'])} in the 7 days to {a[-1]}.")
+    if parts:                       # the coverage warning leads the lead
+        lead = parts.pop() + " " + lead
+    parts.append(f"{a[0]} to {a[-1]} vs {b[0]} to {b[-1]}; the largest volume-weighted change of any keyword "
+                 f"and city.")
 
     # which stores moved most in that keyword x city
     store_moves = []
@@ -110,6 +112,7 @@ def headline(ops: Ops, day: str | None = None) -> dict:
                          + f" since {min(i['since'] for i in items)} — check stock before blaming competition.")
     if cov["not_measured_count"]:
         parts.append(f"Not measured in this scope: {cov['not_measured_count']} searches (see coverage).")
-    return {"message": " ".join(parts), "day": day, "a": [a[0], a[-1]], "b": [b[0], b[-1]],
+    detail = " ".join(parts)
+    return {"message": lead + " " + detail, "lead": lead, "detail": detail, "day": day, "a": [a[0], a[-1]], "b": [b[0], b[-1]],
             "keyword": k, "city": city, "organic_delta_pp": org["delta_pp"], "coverage": cov,
             "envelopes": envs}
