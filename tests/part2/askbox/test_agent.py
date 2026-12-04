@@ -183,6 +183,21 @@ class CoverageAddendumTest(unittest.TestCase):
              "positions 9+ not measured on 2026-01-04.")
         self.assertEqual(coverage_addendum(t, [self.ENV]), (t, False))
 
+    def test_list_scope_never_supplies_coverage(self):
+        # live rerun bug: a refusal after list_scope got the whole-range coverage appended
+        scope_env = {"op": "list_scope", "value": {}, "coverage": dict(self.ENV["coverage"], deep_not_measured=[])}
+        self.assertEqual(coverage_addendum("We don't have data for that city.", [scope_env]),
+                         ("We don't have data for that city.", False))
+        text, added = coverage_addendum("Organic share was 30.0%.", [scope_env, self.ENV])
+        self.assertTrue(added)
+        self.assertIn("19 of 20 searches measured", text)        # from the data envelope, not list_scope
+
+    def test_deep_gap_without_day_list_has_no_empty_dates(self):
+        env = {"op": "visibility", "value": {}, "coverage": dict(self.ENV["coverage"], deep_not_measured=[])}
+        text, _ = coverage_addendum("Organic share was 30.0%.", [env])
+        self.assertIn("Positions 9+ were not measured for 2 searches; the first screen", text)
+        self.assertNotIn(" on ;", text)
+
     def test_error_envelopes_and_no_coverage_are_ignored(self):
         self.assertEqual(coverage_addendum("x", [{"op": "visibility", "error": "unknown city"}]), ("x", False))
         self.assertEqual(coverage_addendum("x", []), ("x", False))

@@ -62,12 +62,17 @@ DEEP_MENTION = re.compile(r"positions?\s*9|9\s*\+|page 2", re.I)
 NOT_MEASURED_MENTION = re.compile(r"not measured|wasn't measured|were not measured|unmeasured", re.I)
 
 
+NO_COVERAGE_OPS = {"list_scope"}
+
+
 def coverage_addendum(text: str, envelopes) -> tuple[str, bool]:
     """D-32 enforced in code, not left to the model: if the LLM answer lacks the coverage counts, the positions-9+
     gaps or the unmeasured searches of the first data envelope, append them. The sentence is built from the envelope
     (coverage.display and its lists), never from the model. -> (text, whether anything was added)."""
-    env = next((e for e in envelopes if not e.get("error") and isinstance(e.get("coverage"), dict)
-                and "expected_obs" in e["coverage"]), None)
+    # list_scope describes the whole data range, not the answer's scope: never take coverage from it (a refusal
+    # that only looked up the scope must stay a refusal, with no numbers)
+    env = next((e for e in envelopes if not e.get("error") and e.get("op") not in NO_COVERAGE_OPS
+                and isinstance(e.get("coverage"), dict) and "expected_obs" in e["coverage"]), None)
     if env is None:
         return text, False
     cov = env["coverage"]
@@ -84,9 +89,9 @@ def coverage_addendum(text: str, envelopes) -> tuple[str, bool]:
     if cov.get("deep_not_measured_count") and not DEEP_MENTION.search(text):
         days = sorted({c["day"] for c in deep})
         reasons = sorted({c["reason"] for c in deep if c.get("reason")})
-        extra.append(f"Positions 9+ were not measured for {cov['deep_not_measured_count']} searches on "
-                     f"{', '.join(days)}" + (f" ({'; '.join(reasons)})" if reasons else "") +
-                     "; the first screen (positions 1-8) is measured.")
+        extra.append(f"Positions 9+ were not measured for {cov['deep_not_measured_count']} searches"
+                     + (f" on {', '.join(days)}" if days else "") + (f" ({'; '.join(reasons)})" if reasons else "")
+                     + "; the first screen (positions 1-8) is measured.")
     if not extra:
         return text, False
     return (text.rstrip() + " " + " ".join(extra)), True
