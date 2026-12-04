@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peakfuel · morning visibility</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e3e3e0;
+  --text-primary: #191919; --text-secondary: #666666; --muted: #9a9a9a;
+  --accent: #257de0; --spark: #b5b5b5;
+  --good-text: #006c10; --bad-text: #c42f30;
+  --critical: #dc3c3d; --warning: #fbb315; --good: #0aac23;
+  --chip-low: #fff3d6; --chip-bad: #fde4e4; --chip-ok: #e6f5e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --muted: #7a7a7a;
+    --accent: #338ced; --spark: #5c5c5c;
+    --good-text: #3fcf55; --bad-text: #f07a7b;
+    --chip-low: #3a2f12; --chip-bad: #3d1d1d; --chip-ok: #15301a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 60px; }
+header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0; font-weight: 600; }
+h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.headline .lead { font-size: 21px; line-height: 1.35; font-weight: 700; }
+.headline .detail { font-size: 14px; line-height: 1.5; color: var(--text-secondary); margin-top: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 14px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; position: relative; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 34px; font-weight: 600; margin: 2px 0; }
+.tile .delta { font-size: 13px; }
+.tile.small .value { font-size: 22px; }
+.up { color: var(--good-text); } .down { color: var(--bad-text); } .flat { color: var(--text-secondary); }
+.cov { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.chip { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; margin-left: 4px; white-space: nowrap; }
+.chip.ok { background: var(--chip-ok); } .chip.low { background: var(--chip-low); } .chip.bad { background: var(--chip-bad); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 500; cursor: help; }
+th:first-child, td:first-child, td.l, th.l { text-align: left; }
+td { font-variant-numeric: tabular-nums; }
+td.nm { color: var(--muted); font-style: italic; text-align: left; }
+.unmeasured { font-size: 11.5px; color: var(--text-secondary); text-align: left; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.status { font-weight: 600; }
+.status.alert::before { content: "\25B2 "; color: var(--critical); }
+.status.watch::before { content: "\25CF "; color: var(--warning); }
+.trust { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; }
+.trust .verdict { font-weight: 600; }
+ul.tight { margin: 6px 0 0; padding-left: 18px; } ul.tight li { margin: 2px 0; }
+.spark { display: block; margin-top: 8px; overflow: visible; }
+.tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1);
+  font-size: 12px; padding: 4px 8px; border-radius: 6px; display: none; z-index: 10; white-space: nowrap; }
+.ask form { display: flex; gap: 8px; }
+.ask input { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-0); color: var(--text-primary); }
+.ask button { font: inherit; padding: 8px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+.ask button:disabled { opacity: .6; cursor: wait; }
+.answer { white-space: pre-wrap; margin-top: 10px; font-size: 14px; }
+.meta { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+details { margin-top: 8px; } summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+pre { font-size: 11.5px; background: var(--surface-0); padding: 8px; border-radius: 6px; overflow: auto; max-height: 360px; }
+.defs { font-size: 12px; color: var(--text-secondary); }
+.defs dt { font-weight: 600; color: var(--text-primary); margin-top: 6px; }
+.defs dd { margin: 0 0 0 0; }
+.err { color: var(--bad-text); }
+select { font: inherit; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Peakfuel · search visibility</h1>
+    <span class="sub">Day <select id="day" aria-label="Day"></select></span>
+    <span class="sub" id="trustchip"></span>
+  </header>
+
+  <!-- 1. headline -->
+  <section aria-labelledby="h-headline">
+    <h2 id="h-headline" class="sub" style="font-weight:500">Today's one message</h2>
+    <div class="headline" id="headline">Loading…</div>
+  </section>
+
+  <!-- 2. KPI tiles: organic and sponsored, never combined -->
+  <div class="tiles" id="tiles"></div>
+
+  <!-- 3. keywords -->
+  <section>
+    <h2>Keywords <span class="sub">sorted by monthly searches · <span id="kw-cmp"></span></span></h2>
+    <div style="overflow-x:auto"><table id="kw"></table></div>
+  </section>
+
+  <!-- 4. stores -->
+  <section>
+    <h2>Stores <span class="sub" id="st-cmp"></span></h2>
+    <div style="overflow-x:auto"><table id="st"></table></div>
+    <div class="sub" id="st-alias" style="margin-top:6px"></div>
+  </section>
+
+  <div class="grid2">
+    <!-- 5. stock -->
+    <section><h2>Stock alerts <span class="sub" id="stock-sub"></span></h2><div id="stock"></div></section>
+    <!-- 6. competitors -->
+    <section><h2>Competitors <span class="sub" id="comp-sub"></span></h2><div id="comp"></div></section>
+  </div>
+
+  <!-- 7. trust banner -->
+  <section id="trust-sec">
+    <h2>Can we trust this? <span class="sub">day trust and what was not measured</span></h2>
+    <div id="trust"></div>
+  </section>
+
+  <!-- ask-box -->
+  <section class="ask">
+    <h2>Ask a question <span class="sub" id="ask-mode"></span></h2>
+    <form id="askform">
+      <input id="q" placeholder="e.g. how did we do on protein bar this week?" maxlength="500" autocomplete="off">
+      <button id="askbtn">Ask</button>
+    </form>
+    <div id="answer"></div>
+  </section>
+
+  <section class="defs">
+    <h2>Definitions</h2>
+    <dl id="defs"></dl>
+    <p>These are our working definitions (“first-screen share of organic slots”), not an industry standard.
+    First screen = positions 1–8. Keywords are weighted by monthly searches; stores and days are weighted equally
+    (we have no store-level demand data). Searches that were not measured are left out and listed — never counted as zero.
+    Organic and sponsored are kept apart on purpose: sponsored visibility disappears the day the budget stops.</p>
+  </section>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (v, dp = 1) => v == null ? "—" : (v * 100).toFixed(dp) + "%";
+function ppHtml(d) {
+  if (d == null) return '<span class="flat">—</span>';
+  const cls = d > 0.05 ? "up" : d < -0.05 ? "down" : "flat";
+  const arrow = d > 0.05 ? "▲" : d < -0.05 ? "▼" : "■";
+  return `<span class="${cls}">${arrow} ${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d).toFixed(1)} pp</span>`;
+}
+function covChip(c) {
+  if (!c) return "";
+  const wc = c.weighted_coverage;
+  const cls = c.label === "ok" ? "ok" : c.label === "low coverage" ? "low" : "bad";
+  return `<span class="chip ${cls}" title="measured / expected searches; volume-weighted coverage ${wc ?? "—"}">${c.measured_obs}/${c.expected_obs}${c.label !== "ok" ? " · " + esc(c.label) : ""}</span>`;
+}
+function unmeasuredList(c, max = 4) {
+  if (!c || !c.not_measured || !c.not_measured.length) return "";
+  const items = c.not_measured.slice(0, max).map(n => `${esc(n.store_id)} “${esc(n.keyword)}” ${esc(n.day)} (${esc(n.status)})`);
+  const more = c.not_measured_count > max ? ` +${c.not_measured_count - max} more` : "";
+  return `<div class="unmeasured">—, not measured: ${items.join("; ")}${more}</div>`;
+}
+// null is never shown as 0: "—, not measured: <reason>" when nothing was measured,
+// "—, no value: <reason>" when searches were measured but the metric is undefined there.
+function nullText(reason) {
+  const r = reason || "not measured";
+  const unmeasured = /not measured|no measured observations/i.test(r);
+  return unmeasured ? `—, not measured: ${r.replace(/^not measured:?\s*/i, "") || "no measured searches"}` : `—, no value: ${r}`;
+}
+function metricCell(m) {
+  if (!m) return `<td class="nm">${esc(nullText(null))}</td>`;
+  if (m.value == null) return `<td class="nm">${esc(nullText(m.reason))}</td>`;
+  return `<td>${pct(m.value)}</td>`;
+}
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  const j = await r.json().catch(() => ({ error: "bad JSON from server" }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// --- sparkline: single series, inline SVG, gaps for unmeasured days, hover tooltip ---
+function sparkline(points, label) {
+  const W = 240, H = 44, P = 4;
+  const vals = points.map(p => p.value).filter(v => v != null);
+  if (!vals.length) return `<div class="cov">no measured days</div>`;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 0.01) { lo -= 0.005; hi += 0.005; }
+  const x = i => P + i * (W - 2 * P) / Math.max(1, points.length - 1);
+  const y = v => H - P - (v - lo) / (hi - lo) * (H - 2 * P);
+  let d = "", pen = false;
+  points.forEach((p, i) => {
+    if (p.value == null) { pen = false; return; }
+    d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(p.value).toFixed(1); pen = true;
+  });
+  const last = points.length - 1, lv = points[last].value;
+  const lastDot = lv == null ? "" : `<circle cx="${x(last)}" cy="${y(lv)}" r="4" fill="var(--accent)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  const hits = points.map((p, i) => `<rect x="${x(i) - (W / points.length) / 2}" y="0" width="${W / points.length}" height="${H}" fill="transparent"
+     data-tip="${esc(p.day)}: ${p.value == null ? "not measured" : pct(p.value)} · ${p.coverage ? p.coverage.measured_obs + "/" + p.coverage.expected_obs + " measured" : ""}"/>`).join("");
+  return `<svg class="spark" width="${W}" height="${H}" role="img" aria-label="${esc(label)} by day, last ${points.length} days">
+    <path d="${d}" fill="none" stroke="var(--spark)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${lastDot}${hits}</svg>`;
+}
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest && e.target.closest("[data-tip]"); const tip = $("tip");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.textContent = t.getAttribute("data-tip"); tip.style.display = "block";
+  tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px";
+});
+
+// --- sections ---
+let SCOPE = null;
+function renderSummary(s) {
+  const h = s.headline;
+  $("headline").innerHTML = h.lead
+    ? `<div class="lead">${esc(h.lead)}</div><div class="detail">${esc(h.detail)}</div>`
+    : `<div class="lead">${esc(h.message)}</div>`;
+  const t = s.day_trust || {};
+  $("trustchip").innerHTML = `day trust: <b>${esc(t.verdict || "unknown")}</b> ${covChip(s.coverage)}`;
+  const cmp = s.comparison;
+  const cmpTxt = cmp && cmp.start ? `vs mean of ${cmp.start} to ${cmp.end}` : "no earlier days to compare";
+  const tiles = [
+    ["organic_share", "Organic first-screen share", "Share of organic (earned) slots in positions 1–8 that are Peakfuel"],
+    ["sponsored_share", "Sponsored first-screen share", "Share of sponsored (paid) slots in positions 1–8 that are Peakfuel"],
+  ];
+  let html = tiles.map(([m, label, title]) => {
+    const k = s.kpis[m];
+    const val = k.value == null ? `<span class="nm" style="font-size:15px">${esc(nullText(k.reason))}</span>` : pct(k.value);
+    return `<div class="tile" title="${esc(title)}"><div class="label">${label} · ${esc(s.day)}</div>
+      <div class="value">${val}</div>
+      <div class="delta">${ppHtml(k.delta_pp)} <span class="sub">${esc(cmpTxt)}${k.baseline != null ? " (" + pct(k.baseline) + ")" : ""}</span></div>
+      ${sparkline(s.series[m], label)}
+      <div class="cov">Coverage ${covChip(s.coverage)}</div>${unmeasuredList(s.coverage, 3)}</div>`;
+  }).join("");
+  const pr = s.kpis.presence, st = s.kpis.in_stock_rate;
+  html += `<div class="tile small"><div class="label" title="Measured searches where Peakfuel has ≥1 organic row in 1–8">First-screen presence</div>
+      <div class="value">${pct(pr.value)}</div><div class="delta">${ppHtml(pr.delta_pp)}</div>
+      <div class="label" style="margin-top:8px" title="Peakfuel rows in 1–8 that are in stock">First-screen in-stock rate</div>
+      <div class="value">${pct(st.value)}</div><div class="delta">${ppHtml(st.delta_pp)}</div>
+      <div class="cov">Best organic position: <b>${esc(s.best_organic_position.display)}</b></div></div>`;
+  $("tiles").innerHTML = html;
+}
+function renderKeywords(k) {
+  const c = k.comparison;
+  $("kw-cmp").textContent = c && c.start ? `Δ = ${k.day} vs ${c.start} to ${c.end}` : "no comparison period";
+  const head = `<tr><th class="l">Keyword</th><th title="Monthly searches; share of total volume used as weight">Searches · weight</th>
+    <th title="Peakfuel share of organic slots in positions 1–8">Organic</th><th>Δ</th>
+    <th title="Peakfuel share of sponsored slots in positions 1–8">Sponsored</th><th>Δ</th>
+    <th title="Best organic position across measured stores">Best pos.</th><th title="Measured / expected searches">Coverage</th></tr>`;
+  const rows = k.rows.map(r => `<tr><td>${esc(r.keyword)}${unmeasuredList(r.coverage, 2)}</td>
+    <td>${r.monthly_searches.toLocaleString()} · ${(r.weight * 100).toFixed(1)}%</td>
+    ${metricCell(r.organic_share)}<td>${ppHtml(r.organic_share.delta_pp)}</td>
+    ${metricCell(r.sponsored_share)}<td>${ppHtml(r.sponsored_share.delta_pp)}</td>
+    <td title="${esc(r.best_organic_position.reason || "")}">${esc(r.best_organic_position.display)}</td>
+    <td>${covChip(r.coverage)}</td></tr>`).join("");
+  $("kw").innerHTML = head + rows;
+}
+function renderStores(s) {
+  const c = s.comparison;
+  $("st-cmp").textContent = c && c.start ? `Δ = ${s.day} vs ${c.start} to ${c.end}` : "";
+  const head = `<tr><th class="l">Store</th><th class="l">City</th><th>Organic</th><th>Δ</th><th>Sponsored</th><th>Δ</th>
+    <th title="Searches with ≥1 Peakfuel organic row in 1–8">Presence</th><th title="Peakfuel first-screen rows in stock">In stock</th><th>Coverage</th></tr>`;
+  const rows = s.rows.map(r => `<tr><td>${esc(r.name)} <span class="sub">${esc(r.store_id)}${r.aliases.length ? " (+" + r.aliases.map(esc).join(",") + ")" : ""}</span>${unmeasuredList(r.coverage, 2)}</td>
+    <td class="l">${esc(r.city)}</td>${metricCell(r.organic_share)}<td>${ppHtml(r.organic_share.delta_pp)}</td>
+    ${metricCell(r.sponsored_share)}<td>${ppHtml(r.sponsored_share.delta_pp)}</td>
+    ${metricCell(r.presence)}${metricCell(r.in_stock_rate)}<td>${covChip(r.coverage)}</td></tr>`).join("");
+  $("st").innerHTML = head + rows;
+  $("st-alias").textContent = s.aliases.length ? s.aliases.map(a => `${a.store_id} (${a.name}) returns the same results as ${a.canonical_store_id}; counted once, as ${a.canonical_store_id}.`).join(" ") : "";
+}
+function renderStock(st) {
+  const v = st.value;
+  $("stock-sub").textContent = `anchored on ${v.anchor_day}`;
+  const items = v.alerts.concat(v.watch);
+  if (!items.length) { $("stock").innerHTML = `<div class="sub">No persistent Peakfuel stock-outs. ${covChip(st.coverage)}</div>`; return; }
+  $("stock").innerHTML = `<table><tr><th class="l">Level</th><th class="l">Product</th><th class="l">Store</th><th>Since</th><th>Days</th><th class="l">Keywords</th></tr>` +
+    items.map(i => `<tr><td class="l"><span class="status ${i.level}">${i.level}</span></td><td class="l">${esc(i.title)} <span class="sub">${esc(i.product_id)}</span></td>
+      <td class="l">${esc(i.store_name)} <span class="sub">${esc(i.store_id)}, ${esc(i.city)}</span></td><td>${esc(i.since)}</td><td>${i.streak_observed_days}</td>
+      <td class="l">${i.keywords.map(esc).join(", ")}</td></tr>`).join("") + `</table>
+      <div class="cov">${esc(v.rule)} ${covChip(st.coverage)}</div>`;
+}
+function renderComp(c) {
+  $("comp-sub").textContent = `${c.period[0]} to ${c.period[1]} vs the 7 days before`;
+  let html = "";
+  for (const kind of ["organic", "sponsored"]) {
+    const k = c.kinds[kind];
+    html += `<h3 style="font-size:13px;margin:8px 0 4px">${kind === "organic" ? "Organic" : "Sponsored"} first-screen share ${covChip(k.coverage)}</h3>
+      <table><tr><th class="l">Brand</th><th>Share</th><th>Δ</th><th title="First day of the trailing run of days above the brand's previous-period maximum (heuristic)">Ahead since</th></tr>` +
+      k.brands.map(b => `<tr><td class="l">${b.is_default_brand ? "<b>" + esc(b.brand) + "</b>" : esc(b.brand)}</td>${metricCell(b)}<td>${ppHtml(b.delta_pp)}</td>
+        <td>${b.since && b.since.since ? esc(b.since.since) : "—"}</td></tr>`).join("") + `</table>`;
+    if (k.top_gainer && k.top_gainer_where.length) {
+      html += `<div class="cov">Where ${esc(k.top_gainer)} gained most: ` + k.top_gainer_where.slice(0, 3).map(w =>
+        `“${esc(w.keyword)}” in ${esc(w.city)} ${ppHtml(w.delta_pp)}${w.since ? " since " + esc(w.since) : ""}`).join("; ") + `</div>`;
+    }
+  }
+  $("comp").innerHTML = html;
+}
+function renderTrust(t, day) {
+  const v = t.value;
+  const days = v.days.map(d => `<span title="${esc(d.notes || "")} · first screen ${d.first_screen_coverage}, deep ${d.deep_coverage}" class="chip ${d.verdict === "trusted" ? "ok" : d.verdict === "degraded" ? "low" : "bad"}">${esc(d.day.slice(5))} ${esc(d.verdict)}</span>`).join(" ");
+  const nm = v.not_measured.map(n => `<li>—, not measured: ${esc(n.store_id)} “${esc(n.keyword)}” on ${esc(n.day)} — ${esc(n.status)}${n.reason ? ": " + esc(n.reason) : ""}</li>`).join("");
+  // group deep (positions 9+) gaps by day and reason: one line names the stores and keywords
+  const groups = {};
+  for (const n of v.deep_not_measured) {
+    const k = n.day + "|" + n.reason;
+    (groups[k] = groups[k] || { day: n.day, reason: n.reason, stores: new Set(), kws: new Set(), n: 0 });
+    groups[k].stores.add(n.store_id); groups[k].kws.add(n.keyword); groups[k].n++;
+  }
+  const deep = Object.values(groups).map(g => {
+    const kws = [...g.kws];
+    const kwTxt = kws.length <= 3 ? kws.map(k => `“${esc(k)}”`).join(", ") : `${kws.length} keywords`;
+    return `<li>positions 9+ not measured on ${esc(g.day)}: ${g.n} searches (${[...g.stores].map(esc).join(", ")} × ${kwTxt}) — ${esc(g.reason)}; first screen measured</li>`;
+  }).join("");
+  const al = v.aliases.map(a => `<li>${esc(a.store_id)} (${esc(a.name)}) is a duplicate of ${esc(a.canonical_store_id)} (identical results, detected from data); counted once.</li>`).join("");
+  $("trust").innerHTML = `<div class="trust"><span>Overall ${covChip(t.coverage)}</span><span>${v.verdict_counts.trusted} trusted · ${v.verdict_counts.degraded} degraded · ${v.verdict_counts.untrusted} untrusted days</span></div>
+    <div style="margin-top:6px">${days}</div>
+    <ul class="tight">${nm || "<li>Every expected first-screen search was measured.</li>"}${deep}${al}
+    ${v.no_results_count ? `<li>${v.no_results_count} searches returned no results (a legitimately empty search); shares there are undefined, not zero.</li>` : ""}</ul>
+    <div class="cov">A “trusted” day can still have a few unmeasured searches (threshold 98%); every number above shows its own coverage.</div>`;
+}
+function renderDefs(scope) {
+  const m = scope.value.metrics;
+  $("defs").innerHTML = Object.entries(m).map(([k, v]) => `<dt>${esc(k.replace(/_/g, " "))}</dt><dd>${esc(v)}</dd>`).join("") +
+    `<dt>Ahead since (competitors)</dt><dd>First day of the trailing run of days on which the brand's daily share exceeded its maximum daily share in the comparison period. Our heuristic.</dd>
+     <dt>Stock alert</dt><dd>A product out of stock in all its listings at a store on ≥ 3 consecutive observed days ending on the latest day (watch: exactly 2).</dd>`;
+}
+
+// --- ask-box ---
+$("askform").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim(); if (!q) return;
+  $("askbtn").disabled = true; $("answer").innerHTML = `<div class="sub">Thinking…</div>`;
+  try {
+    const r = await getJSON("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) });
+    const mode = r.mode === "llm" ? `LLM (${esc(r.provider)} · ${esc(r.model)})` : "deterministic (rule-based)";
+    const ver = r.verified ? "every number checked against the data" : `<span class="err">numbers not verified: ${esc((r.unverified_numbers || []).join(", "))} — showing the templated answer</span>`;
+    const calls = (r.tool_calls || []).map((c, i) => `<details><summary>${i + 1}. ${esc(c.op)}(${esc(JSON.stringify(c.args))})</summary>
+        <div class="meta">scope: ${esc(JSON.stringify(c.scope))}</div>
+        <div class="meta">coverage: ${esc(JSON.stringify(c.coverage && {expected_obs: c.coverage.expected_obs, measured_obs: c.coverage.measured_obs, weighted_coverage: c.coverage.weighted_coverage}))}</div>
+        ${c.caveats && c.caveats.length ? `<ul class="tight meta">${c.caveats.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        <pre>${esc(JSON.stringify(c.value, null, 1))}</pre><pre>${esc((c.sql || []).join(";\n"))}</pre></details>`).join("");
+    $("answer").innerHTML = `<div class="answer">${esc(r.answer)}</div>
+      <div class="meta">Mode: ${mode} · ${ver}${r.note ? " · " + esc(r.note) : ""}</div>
+      <details><summary>How we got this (${(r.tool_calls || []).length} data operations)</summary>${calls || '<div class="meta">No data operation was needed.</div>'}</details>`;
+  } catch (err) {
+    $("answer").innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  } finally { $("askbtn").disabled = false; }
+});
+
+// --- load ---
+async function load(day) {
+  const qs = day ? "?day=" + encodeURIComponent(day) : "";
+  const jobs = [
+    ["/api/summary", renderSummary], ["/api/keywords", renderKeywords], ["/api/stores", renderStores],
+    ["/api/stock", renderStock], ["/api/competitors", renderComp],
+  ];
+  await Promise.all(jobs.map(async ([u, fn]) => {
+    try { fn(await getJSON(u + qs)); } catch (e) { console.error(u, e); }
+  }));
+}
+(async () => {
+  try {
+    SCOPE = await getJSON("/api/scope");
+    const d = SCOPE.value.days, sel = $("day");
+    const all = []; for (let t = new Date(d.first + "T00:00:00Z"); t <= new Date(d.last + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + 1)) all.push(t.toISOString().slice(0, 10));
+    sel.innerHTML = all.reverse().map(x => `<option ${x === d.latest_data_day ? "selected" : ""}>${x}</option>`).join("");
+    sel.addEventListener("change", () => load(sel.value));
+    renderDefs(SCOPE);
+    renderTrust(await getJSON("/api/coverage"));
+    await load(d.latest_data_day);
+  } catch (e) { $("headline").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+})();
+</script>
+</body>
+</html>
