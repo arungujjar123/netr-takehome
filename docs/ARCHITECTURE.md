@@ -35,7 +35,7 @@ Source: reading `quickshelf_mock.py`, plus a full probe crawl on 2026-12-04 (`do
 | 10 | Business events: a competitor ad push in one city from some date, and a Peakfuel SKU out of stock in some stores from some date | code (generic shape only) | **Must be detected from the data.** The `_BLOB` config is not decoded and nothing is hardcoded |
 | 11 | Positions 1 and 5 are sponsored in the code | code | Observed, not documented. Don't hardcode; the `sponsored` flag is the truth |
 
-Ground-truth totals for the supplied config (PROBE_FINDINGS §2; source: serp() ground truth + probe data; for humans checking evidence, never hardcoded in tests, D-25): 2,016 queries, 5,712 pages for a perfect crawl, 110 of them permanently 502 → 5,602 accepted. The 502 is deterministic; retrying it can't help.
+Ground-truth totals for the supplied config (PROBE_FINDINGS §2; source: serp() ground truth + probe data; for humans checking evidence, never hardcoded in tests, D-25): 2,016 queries, 5,712 pages for a perfect crawl, 110 of them unreachable because of the persistent 502 → 5,602 accepted. Our crawler plans 5,657 pages planned = **5,602 done + 55 gave_up** (page 2, 502); the 55 page-3s behind them are never planned (§4.3). The 502 is deterministic; retrying it can't help.
 
 Assumptions that aren't verified, and are therefore not relied on: that the server stays deterministic across restarts (it is seeded, but `CHAOS` isn't); that page boundaries are stable (they are in the code, but we validate `total` across pages anyway).
 
