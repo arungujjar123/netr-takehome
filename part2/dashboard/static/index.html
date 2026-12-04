@@ -165,9 +165,16 @@ function unmeasuredList(c, max = 4) {
   const more = c.not_measured_count > max ? ` +${c.not_measured_count - max} more` : "";
   return `<div class="unmeasured">—, not measured: ${items.join("; ")}${more}</div>`;
 }
+// null is never shown as 0: "—, not measured: <reason>" when nothing was measured,
+// "—, no value: <reason>" when searches were measured but the metric is undefined there.
+function nullText(reason) {
+  const r = reason || "not measured";
+  const unmeasured = /not measured|no measured observations/i.test(r);
+  return unmeasured ? `—, not measured: ${r.replace(/^not measured:?\s*/i, "") || "no measured searches"}` : `—, no value: ${r}`;
+}
 function metricCell(m) {
-  if (!m) return "<td>—</td>";
-  if (m.value == null) return `<td class="nm" title="${esc(m.reason || "")}">—, ${esc(m.reason || "not measured")}</td>`;
+  if (!m) return `<td class="nm">${esc(nullText(null))}</td>`;
+  if (m.value == null) return `<td class="nm">${esc(nullText(m.reason))}</td>`;
   return `<td>${pct(m.value)}</td>`;
 }
 async function getJSON(url, opts) {
@@ -219,7 +226,7 @@ function renderSummary(s) {
   ];
   let html = tiles.map(([m, label, title]) => {
     const k = s.kpis[m];
-    const val = k.value == null ? `<span class="nm">—, ${esc(k.reason)}</span>` : pct(k.value);
+    const val = k.value == null ? `<span class="nm" style="font-size:15px">${esc(nullText(k.reason))}</span>` : pct(k.value);
     return `<div class="tile" title="${esc(title)}"><div class="label">${label} · ${esc(s.day)}</div>
       <div class="value">${val}</div>
       <div class="delta">${ppHtml(k.delta_pp)} <span class="sub">${esc(cmpTxt)}${k.baseline != null ? " (" + pct(k.baseline) + ")" : ""}</span></div>
