@@ -1,0 +1,6 @@
+# Part 1 local-only artefacts (owned by netr-zepto)
+.env
+*.har
+har/
+raw/
+__pycache__/
