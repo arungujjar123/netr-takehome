@@ -65,7 +65,7 @@ TESTS (`python -m unittest discover -s tests -t .`, no network apart from local 
   3. No orphan rows without a fetch_id/raw.
 - Ground truth: for every accepted page, rows equal `quickshelf_mock.serp(store, kw, day)` sliced to that page (tests only).
 - Quality: on `data/fixture.db` (`python -m tests.fixtures.build_fixture_db`), your quality code reproduces every `expected_status` in `data/fixture_manifest.json`. On a real crawl, tests assert generically (INTERFACES §9): alias groups equal those your test computes from `serp()` over non-empty queries; every query whose `serp()` is empty is `valid_empty`; each day's verdict equals the §4.4 rule recomputed from query_coverage (a few partial queries can still be `trusted`; any suspicious query makes it at best `degraded`).
-- Human check for your handoff (supplied config, PROBE_FINDINGS §2; **never** put these in test code): 5,712 pages planned, 5,602 done, 110 gave_up; 70 `valid_empty` queries; one alias; one `degraded` day.
+- Human check for your handoff (supplied config, PROBE_FINDINGS §2; **never** put these in test code): 5,657 pages planned, 5,602 done, 55 gave_up (55 page-3s never planned); 70 `valid_empty` queries; one alias; one `degraded` day.
 - Also: the crawl prints a progress line every ~5 s, and a second `crawl` after completion is a no-op.
 
 COMMUNICATION

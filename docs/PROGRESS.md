@@ -68,3 +68,39 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - D-32 decided by you: keep 0.98, and per-metric coverage stays visible on trusted days (C prompt updated).
 - B/C worktrees now start from `main`, not the `contract-v1` tag. The tag predates the fixture builder and the guard test, so C couldn't build the fixture from it. The contract files are identical on `main`.
 - Committed on `coord/fixture-guard`, pushed, merged into `main` (normal merge), `main` pushed.
+
+### 2026-12-05 · coordinator · worker check-in
+- Agent list names: netr-part2-data-7a = netr-backend, netr-part2-ui-1a = netr-frontend (the /rename names aren't shown). netr-zepto is not listed, so it isn't reachable from this session.
+- Both workers confirmed the coordination rules. Backend (unverified until commit): 71 tests pass; scoped kill test 952/952 pages = serp(), 0 re-fetched, 0 orphans; full-size kill test and full crawl running. Empty `tests/part2/__init__.py` approved as an exception for both.
+- Frontend chose provider defaults from the official docs (gemini-3.5-flash-lite via generateContent v1beta, claude-haiku-5-5, gpt-6-luna via the Responses API); URLs come in its handoff. D-33 (alias → canonical with a caveat) and D-34 (stricter verifier) decided; INTERFACES §6/§7.1 clarified.
+
+### 2026-12-05 · coordinator · B-01..B-04 verified independently
+- Backend branch `feature/part2-data-pipeline` @ `bc6b144` (commits 35ad818 B-01, aa64f90 B-04, bc6b144 B-02/B-03). Files outside B's paths: only the approved empty `tests/part2/__init__.py`.
+- Coordinator ran the full suite from a clean checkout of `bc6b144` (scratch worktree): `python -m unittest discover -s tests -t .` → `Ran 73 tests in 139.847s` / `OK (skipped=1)`. The skip is the full-size kill test (NETR_SLOW_TESTS).
+- Full-size kill test: **reported by B, not rerun by the coordinator**. 3× Popen.kill at 684/997/2265 done pages; final done=5602, gave_up=55, pending=0; `Ran 1 test in 822.838s, OK`.
+- Coordinator's independent check of B's `data/quickshelf.db` (a copy; own script using only serp() + raw SQL): 5,602 accepted pages, 0 mismatching serp(); 5,712 serp() pages, 110 missing, all explained (55 gave_up on upstream_error, 55 never planned after them; all on 2026-11-09 × S01/S02/S04/S05/S06, 11 keywords each); 0 extra pages; 0 attempts after acceptance; 0 rows without an accepted attempt; 0 attempts without raw; 0 duplicate products; 0 pages from soft_empty; query_coverage 2,016 rows, 0 mismatches vs recomputation (complete 1891, partial 55, valid_empty 70); aliases S07→S03 match; day_trust 13 trusted + 2026-11-09 degraded (1.0 / 0.583), recomputed equal; one warn (row_count_outlier). Result: PASS.
+- fetch_log: ok 5536, soft_empty 245, server_error 205, upstream_error 165, valid_empty 70, bad_request 2 (preflight), **rate_limited 0**, so the 429 path is unit-tested only (R-25).
+- Docs: page-count expectation corrected (D-37); D-35 B's details, D-36 AI disagreement; R-23..R-25; B-01..B-04 COMPLETE.
+- Process note: two of the coordinator's own PowerShell runs went to the wrong directory (the `HPPC~1` short path didn't resolve, and `;` didn't stop the chain). They ran main's 34 tests and built a gitignored fixture in the main checkout; no harm. Reran in Bash with `cd ... &&`.
+
+### 2026-12-05 · coordinator · C-01 verified
+- Frontend branch `feature/part2-dashboard-askbox` @ `6be1b6b` (C-01). Outside C's paths: the empty `tests/part2/__init__.py` (approved) and `tests/part2/fixture_db.py` (a shared test helper; accepted as an exception).
+- Coordinator, clean checkout of `6be1b6b` in a scratch worktree, fresh fixture: `python -m unittest discover -s tests -t .` → `Ran 52 tests in 8.473s` / `OK` (includes the COORD-08 guard). Frontend reported the same: 52 OK; test_ops 18 OK.
+- Rule 2 grep of part2/analytics, part2/askbox and the tests: only `Peakfuel` (the client brand named in QUICKSHELF_API.md, the contract default) and one docstring usage example. No scenario IDs or dates in logic or assertions.
+- Aggregation checked in the code: per-observation share, then mean over measured observations (§5).
+- Generic detection on the fixture (frontend's report): largest volume-weighted organic drop protein bar × Bengaluru −11.1 pp; Brawn sponsored share +42.9 pp there, above its prior max since 2026-11-11; P001 stock alerts at S04/S05 since 2026-11-11. These match PROBE_FINDINGS §3 (probe data), found without hardcoding.
+- D-38 interpretations, D-39 note on how independent indep_sql.py is. C-02/C-03 IN_PROGRESS.
+
+### 2026-12-05 · coordinator · C-02/C-03/C-04 verified
+- Frontend @ `f7d0964` (b812077 C-02, 14dd528 C-03, f7d0964 C-04). Outside C's paths: only the two accepted tests/part2 files. No key-shaped strings in the tree (`git grep` for AIza…/sk-…/sk-ant-).
+- Coordinator, clean checkout + fresh fixture, no keys set: `python -m unittest discover -s tests -t .` → `Ran 99 tests in 16.882s` / `OK`. `python -m part2.askbox.evals --db data/fixture.db` → `pass rate: 28/28 = 1.0 (skipped 0)` (fallback mode).
+- Screenshot `part2/dashboard/screenshots/dashboard_fixture.png` reviewed: headline (what changed, where, who gained organic and sponsored, stock check), separate organic/sponsored tiles with coverage, keyword table by volume, store table with the alias noted, stock alert/watch with since-dates, competitors with "ahead since", trust panel naming all 5 injected unmeasured cells + alias + 70 empty searches, definitions. P2 nit: the headline is 5 sentences, long for a 30-second read.
+- Rule-2 nit: `tests/part2/askbox/test_verifier.py` builds its synthetic envelope from real scenario facts (S01 502 caveat, since 2026-11-11). It isn't an assertion about data, but it should use neutral values.
+- C-03 BLOCKED only on the live Gemini check (needs your key). D-40 (verifier ×100 bug, AI disagreement), D-41 (null wording).
+
+### 2026-12-05 · coordinator · C-05 verified + independent headline check
+- Frontend @ `b2c8361`: clean checkout, fresh fixture, no keys: `Ran 99 tests in 16.161s` / `OK`; evals on a copy of backend's verified crawl DB: `pass rate: 28/28 = 1.0 (skipped 0)`. test_verifier now uses neutral values (no S0x/2026-11 literals).
+- Coordinator's own SQL on the real crawl (not frontend code): protein bar × Bengaluru organic first-screen share, canonical stores, first_screen_ok, per-observation mean: 2026-11-08..14 = 30.6% (n=42) vs 2026-11-01..07 = 41.7% (n=42) → −11.1 pp. Matches the page headline.
+- dashboard_real.png reviewed: one bold lead sentence; 55 deep gaps grouped on 2026-11-09; "every expected first-screen search was measured"; alias and 70 empty searches explained.
+- README draft saved: docs/readme_drafts/C_frontend.md, with one false claim corrected ("the reviewer recomputed key metrics" → the coordinator's headline check; the reviewer will recompute more).
+- Open: the live Gemini check + an LLM-mode eval run (C-03/C-04), waiting on your key in C:\netr-part2-ui\.env.

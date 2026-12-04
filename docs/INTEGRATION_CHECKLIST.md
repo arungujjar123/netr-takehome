@@ -9,7 +9,7 @@ Tick only with evidence (a command plus its output in PROGRESS.md).
 - [ ] `python -m part2.collector status`: every page is done or gave_up with a reason; gave_up matches the known 502 set
 - [ ] No completed page was re-fetched after a restart (check fetch_log)
 - [ ] `serp_rows` equals the ground truth from `quickshelf_mock.serp()` for every accepted page (tests/integration)
-- [ ] `status` shows 5,602 done / 110 gave_up (supplied config; source: serp() ground truth + probe data)
+- [ ] `status` shows 5,657 planned, 5,602 done / 55 gave_up, 0 pending (supplied config; the 55 page-3s after a gave_up page are never planned; source: serp() ground truth + probe data)
 - [ ] `python -m part2.quality run`: query_coverage has one row per store × keyword × day (2,016 for the supplied config); aliases equal those computed from `serp()`; every day_trust verdict matches the §4.4 rule (supplied config: one alias S07→S03, 2026-11-09 `degraded`)
 - [ ] `python -m part2.dashboard` opens; headline, tables, stock, competitors, coverage banner render; "—, not measured" appears where it should
 - [ ] `python -m part2.askbox "how did we do on protein bar this week?"` works **with no key** (fallback) and **with `GEMINI_API_KEY`** (llm, live). Anthropic/OpenAI: mocked-response tests green

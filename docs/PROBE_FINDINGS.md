@@ -33,7 +33,7 @@ Nothing here may come from the hidden config. D-24 records the disclosed deviati
 | Queries (store × keyword × day) | 12 × 12 × 14 = **2,016** | serp() ground truth |
 | Distribution of `total` | 0 → 70 queries, 6 → 98, 20 → 1,176, 24 → 672 | serp() ground truth |
 | Pages a perfect crawl fetches | **5,712** | serp() ground truth |
-| Pages permanently 502 | **110** = 5 stores × 11 keywords × pages 2–3 (matcha powder has `total` 6 in Bengaluru, so it has no page 2) → **5,602** accepted. The probe got 5,597: it lost 5 pages to its 8-attempt cap, so treat the probe as approximate | probe data (which day/stores) + serp() ground truth (page counts) |
+| Pages permanently 502 | **110** = 5 stores × 11 keywords × pages 2–3 (matcha powder has `total` 6 in Bengaluru, so it has no page 2) → **5,602** accepted. A crawler following §4.3 *plans* 5,657 pages: 5,602 done + 55 gave_up (page 2); the 55 page-3s behind them are never planned (corrected 2026-12-05 after B-03 reported it; the earlier "110 gave_up" double-counted those). The probe got 5,597: it lost 5 pages to its 8-attempt cap, so treat the probe as approximate | probe data (which day/stores) + serp() ground truth (page counts) |
 | Legit empty queries | 70 = matcha powder × 5 Pune stores × 14 days | serp() ground truth |
 | S03 ≡ S07 | identical on 168/168 queries | serp() ground truth |
 | **Alias false positive** | every pair of Pune stores is "identical" on its 14 empty matcha queries; on non-empty queries 0/154. **Alias detection must ignore empty results** (INTERFACES §4.5) | serp() ground truth |
