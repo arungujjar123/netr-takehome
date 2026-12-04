@@ -300,4 +300,7 @@ Tests and evals never hardcode store IDs, days, brands or products that describe
 
 Out-of-data trick inputs (a city not in the data, a date after the range, a made-up brand) are checked against `list_scope()` at run time before use.
 
-`tests/integration/test_no_hidden_config.py` (COORD-08) fails if any file under `part2/` or `tests/` references `_BLOB`, `_cfg` or `_C[`. It builds those patterns by concatenation so that it doesn't match itself.
+`tests/integration/test_no_hidden_config.py` (COORD-08) fails if any file under `part2/` or `tests/`:
+- references the blob, its decoder or the decoded dict (patterns built by concatenation so the guard doesn't match itself);
+- uses a `quickshelf_mock` attribute outside the allowlist `serp`, `STORES`, `KEYWORDS`, `DAYS`, `PAGE_SIZE`, `PAGES`. These are `serp()` plus the public lists the HTTP API also serves. Other module attributes (the alias map, the seed, the scenario product) are derived from the hidden config, so they're forbidden;
+- is a `.py` file that doesn't parse. The guard fails closed; it reads files as `utf-8-sig` because Windows PowerShell 5.1 writes a BOM (D-31).

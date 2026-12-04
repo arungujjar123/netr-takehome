@@ -1,6 +1,6 @@
 # Prompt for Session B (`netr-backend`)
 
-Setup (only after the coordinator tags `contract-v1`): `git worktree add ../netr-part2-data -b feature/part2-data-pipeline contract-v1` → `cd ../netr-part2-data` → `claude` → `/rename netr-backend` → paste below.
+Setup (after COORD-01/02/08 are on `main`; `main` contains the `contract-v1` tag plus the fixture builder and guard test): `git worktree add ../netr-part2-data -b feature/part2-data-pipeline main` → `cd ../netr-part2-data` → `claude` → `/rename netr-backend` → paste below.
 
 ---
 
@@ -44,7 +44,7 @@ BUILD
 - B-04: `python -m part2.quality run` fills:
   - `query_coverage` for **all** expected store×keyword×day rows, statuses per INTERFACES §4.3, incl. `not_collected`
   - `store_aliases`, **detected from the data** per INTERFACES §4.5: ignore empty results (otherwise stores that share a legitimately empty keyword falsely match), ≥ 20 shared non-empty queries, ≥ 95% identical. Every store gets a row
-  - `day_trust` per §4.4 (the rewritten rule; a day with any partial query must not come out `trusted`)
+  - `day_trust` per §4.4 (the rewritten rule, exactly as written: thresholds, not "any partial query")
   - the warn-only checks in §4.6
   - `check_results`
   
@@ -64,7 +64,7 @@ TESTS (`python -m unittest discover -s tests -t .`, no network apart from local 
   2. No page with state `done` was fetched again after a restart (fetch_log).
   3. No orphan rows without a fetch_id/raw.
 - Ground truth: for every accepted page, rows equal `quickshelf_mock.serp(store, kw, day)` sliced to that page (tests only).
-- Quality: on `data/fixture.db` (`python -m tests.fixtures.build_fixture_db`), your quality code reproduces every `expected_status` in `data/fixture_manifest.json`. On a real crawl, tests assert generically (INTERFACES §9): alias groups equal those your test computes from `serp()` over non-empty queries; every query whose `serp()` is empty is `valid_empty`; no day with a partial query is `trusted`.
+- Quality: on `data/fixture.db` (`python -m tests.fixtures.build_fixture_db`), your quality code reproduces every `expected_status` in `data/fixture_manifest.json`. On a real crawl, tests assert generically (INTERFACES §9): alias groups equal those your test computes from `serp()` over non-empty queries; every query whose `serp()` is empty is `valid_empty`; each day's verdict equals the §4.4 rule recomputed from query_coverage (a few partial queries can still be `trusted`; any suspicious query makes it at best `degraded`).
 - Human check for your handoff (supplied config, PROBE_FINDINGS §2; **never** put these in test code): 5,712 pages planned, 5,602 done, 110 gave_up; 70 `valid_empty` queries; one alias; one `degraded` day.
 - Also: the crawl prints a progress line every ~5 s, and a second `crawl` after completion is a no-op.
 
