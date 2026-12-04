@@ -16,3 +16,27 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - DECISIONS: D-11 decided, D-14 (generic detection), D-15 (this review is self-review; D-01 is the independent one).
 - Worker prompts written: docs/prompts/A_ZEPTO.md, B_BACKEND.md, C_FRONTEND.md, D_REVIEWER.md, HANDOFF.md.
 - Blocked on your input: D-01, D-05, D-07, D-08. Next: COORD-01, then COORD-02.
+
+### 2026-12-04 · coordinator · second review (code + ground truth)
+- Re-read BRIEF / API / BACKGROUND / `quickshelf_mock.py`. Checked the probe against `serp()` ground truth in-process (PROBE_FINDINGS, new last section): 2,016 queries, 5,712 pages, 110 permanently 502 → 5,602 accepted, 70 valid-empty.
+- Bugs fixed in the contract: the day_trust rule labelled 2026-11-09 `trusted` (D-19); alias detection would have falsely matched the Pune stores on empty matcha results (D-18); the fixture left out `not_collected`; the "crawl incomplete" status wasn't defined.
+- Added: global Retry-After cooldown (D-17), `total > 24` check, warn-only checks (§4.6), the competitor `since` definition, the `daily_series` op and `/api/series`, precomputed deltas (D-22), the verifier's allowed-number sources (§7.1), cross-platform kill tests (D-20), progress output, R-14..R-18, COORD-07 chat logs, P2-11..13, P1-9.
+- Disclosure D-16: the config blob was decoded for verification only.
+- Not committed yet, pending your review. Blocked on: D-01, D-05, D-07/D-23, D-08/D-21.
+
+### 2026-12-04 · coordinator (fresh session) · audit of the uncommitted review + master prompt §12
+- Audited every uncommitted change from the previous coordinator, which had decoded the blob. All its fixes are kept (D-17..D-23, day_trust, alias rule, fixture statuses, kill-test portability, `since`, `daily_series`, verifier sources); each can be justified from code paths, probe data or `serp()`.
+- Removed: "the moved path is inactive/disabled in this config" (PROBE_FINDINGS ×2, ARCHITECTURE). It was known only from the decoded config.
+- PROBE_FINDINGS rewritten with a source tag on every fact. The per-keyword signal numbers are flagged as unverified because of their provenance.
+- Hard rule 2: scenario IDs removed from automated acceptance criteria and test instructions (B-02/03/04, C-04, BG-5, R-18, the reviewer's ground truth). They stay only as source-tagged human checks. New INTERFACES §9.
+- The fixture builder moved to `tests/fixtures/`; seeded injection plus a manifest (D-26).
+- New: D-24 disclosure, D-25..D-29, COORD-08 guard test, R-19, R-20. Days preflight; 429 on reference endpoints; scoped vs full kill test; Part 1 CSV header.
+- Recorded as decided, from your restart prompt: D-01, D-05, D-07 (Amul), D-08/D-21 (Anthropic via urllib; OpenAI adapter P1), D-23.
+- Hard rules added to the A/B/C/D prompts. `kill -9` removed from the checklist.
+- Nothing has been committed yet. The blob was not read or decoded in this session (its line was skipped when reading the mock).
+
+### 2026-12-04 · coordinator · your decisions applied
+- Confirmed by you: D-01, D-05, D-07 (Amul), D-08/D-21, D-23. D-28 approved.
+- D-29 changed by you: the CSV header uses the brief's names verbatim (`in stock`, `units available`); DECISIONS and A_ZEPTO.md updated.
+- Checked: C_FRONTEND.md and INTERFACES.md point to `tests.fixtures.build_fixture_db`; no `part2/shared/fixtures` references remain.
+- Committed on `coord/review-fixes` and pushed. Not merged to main.

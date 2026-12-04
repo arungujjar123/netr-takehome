@@ -3,7 +3,7 @@
 | ID | Risk | Likelihood | Impact | Mitigation | Owner | Status |
 |---|---|---|---|---|---|---|
 | R-01 | Part 1 blocked: OTP login, geo/IP restrictions, bot checks, request signing | High | High | Start day 1. You capture the HAR on your own laptop in India. If something is blocked, document it honestly (the brief asks "what you couldn't get"). Never fabricate data | A / you | Open |
-| R-02 | Kill/restart loses or duplicates data | Medium | **Critical** (tested directly) | One transaction per page; PK on rows; kill -9 test in CI | B | Open |
+| R-02 | Kill/restart loses or duplicates data | Medium | **Critical** (tested directly) | One transaction per page; PK on rows; `Popen.kill()` kill test (D-20, D-27) | B | Open |
 | R-03 | Silent failures (soft_empty, store_mismatch) stored as real data | Medium | High | Validation contract §4.1; quality re-checks; D diffs against `serp()` | B / D | Open |
 | R-04 | Unmeasured data shown as 0 anywhere (page or ask-box) | Medium | High | Null-with-reason envelope; fixture contains failed/suspicious cells; tests | C | Open |
 | R-05 | Ask-box invents or misstates numbers under the evaluator's own questions | High | High | Allowlisted ops; numeric verifier; honesty evals; fallback | C | Open |
@@ -15,3 +15,10 @@
 | R-11 | Secrets leak (Zepto cookies/tokens in HAR or raw files; API key) | Medium | High | `.gitignore` har/ and .env; redaction step; grep in the checklist | A / Coord | Open |
 | R-12 | Missing chat logs at submission | Low | Medium | Export logs from every session on Day 4 (checklist) | Coord | Open |
 | R-13 | Merge conflicts across worktrees | Low | Medium | Strict path ownership | Coord | Open |
+| R-14 | **The evaluator runs a different mock config** (other seed, bad day, alias, "moved" switched on) | Medium | High | Nothing hardcoded (D-12); store_mismatch tested with a fake server; alias and stock detection generic; D runs the crawler against a locally modified copy of the mock (tests only) | B / C / D | Open |
+| R-15 | Works on Windows but not macOS/Linux, or the reverse (signals, paths, `python` vs `python3`) | Medium | High | D-20; pathlib; D's fresh-clone run on a second OS or WSL if available | Coord / D | Open |
+| R-16 | The evaluator thinks the crawl has hung (≈ 10–12 min, S10 sleeps 8 s) | Medium | Medium | Progress line every 5 s; README states the expected duration | B | Open |
+| R-17 | Alias false positives merge real stores | Medium (verified trap) | High | D-18 | B | Open |
+| R-18 | The day_trust rule mislabels the 502 day | Was certain (draft bug) | Medium | D-19; B-04 test asserts generically that a day with any partial/failed query isn't `trusted` (D-25) | B | Open |
+| R-19 | Config facts leak into code, tests or docs (a real risk, since the blob was decoded once, D-24) | Medium | High (invalidates generic detection; visible in the logs) | Hard rules 1–2; source tags in PROBE_FINDINGS; D-25; COORD-08 guard test; D greps `part2/` and `tests/` for scenario IDs | Coord / D | Open |
+| R-20 | The full-size kill test (~10 min) is too slow to run routinely, so it quietly stops being run | Medium | Medium | D-27: scoped kill test in the default suite; full-size one with `NETR_SLOW_TESTS=1`, output recorded at B-02 and COORD-04 | B / Coord | Open |
