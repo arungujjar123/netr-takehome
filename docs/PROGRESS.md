@@ -68,3 +68,8 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - D-32 decided by you: keep 0.98, and per-metric coverage stays visible on trusted days (C prompt updated).
 - B/C worktrees now start from `main`, not the `contract-v1` tag. The tag predates the fixture builder and the guard test, so C couldn't build the fixture from it. The contract files are identical on `main`.
 - Committed on `coord/fixture-guard`, pushed, merged into `main` (normal merge), `main` pushed.
+
+### 2026-12-05 · coordinator · worker check-in
+- Agent list names: netr-part2-data-7a = netr-backend, netr-part2-ui-1a = netr-frontend (the /rename names aren't shown). netr-zepto is not listed, so it isn't reachable from this session.
+- Both workers confirmed the coordination rules. Backend (unverified until commit): 71 tests pass; scoped kill test 952/952 pages = serp(), 0 re-fetched, 0 orphans; full-size kill test and full crawl running. Empty `tests/part2/__init__.py` approved as an exception for both.
+- Frontend chose provider defaults from the official docs (gemini-3.5-flash-lite via generateContent v1beta, claude-haiku-5-5, gpt-6-luna via the Responses API); URLs come in its handoff. D-33 (alias → canonical with a caveat) and D-34 (stricter verifier) decided; INTERFACES §6/§7.1 clarified.
