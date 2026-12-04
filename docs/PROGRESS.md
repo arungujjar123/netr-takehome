@@ -97,3 +97,10 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - Screenshot `part2/dashboard/screenshots/dashboard_fixture.png` reviewed: headline (what changed, where, who gained organic and sponsored, stock check), separate organic/sponsored tiles with coverage, keyword table by volume, store table with the alias noted, stock alert/watch with since-dates, competitors with "ahead since", trust panel naming all 5 injected unmeasured cells + alias + 70 empty searches, definitions. P2 nit: the headline is 5 sentences, long for a 30-second read.
 - Rule-2 nit: `tests/part2/askbox/test_verifier.py` builds its synthetic envelope from real scenario facts (S01 502 caveat, since 2026-11-11). It isn't an assertion about data, but it should use neutral values.
 - C-03 BLOCKED only on the live Gemini check (needs your key). D-40 (verifier ×100 bug, AI disagreement), D-41 (null wording).
+
+### 2026-12-05 · coordinator · C-05 verified + independent headline check
+- Frontend @ `b2c8361`: clean checkout, fresh fixture, no keys: `Ran 99 tests in 16.161s` / `OK`; evals on a copy of backend's verified crawl DB: `pass rate: 28/28 = 1.0 (skipped 0)`. test_verifier now uses neutral values (no S0x/2026-11 literals).
+- Coordinator's own SQL on the real crawl (not frontend code): protein bar × Bengaluru organic first-screen share, canonical stores, first_screen_ok, per-observation mean: 2026-11-08..14 = 30.6% (n=42) vs 2026-11-01..07 = 41.7% (n=42) → −11.1 pp. Matches the page headline.
+- dashboard_real.png reviewed: one bold lead sentence; 55 deep gaps grouped on 2026-11-09; "every expected first-screen search was measured"; alias and 70 empty searches explained.
+- README draft saved: docs/readme_drafts/C_frontend.md, with one false claim corrected ("the reviewer recomputed key metrics" → the coordinator's headline check; the reviewer will recompute more).
+- Open: the live Gemini check + an LLM-mode eval run (C-03/C-04), waiting on your key in C:\netr-part2-ui\.env.
