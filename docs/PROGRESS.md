@@ -120,3 +120,7 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - Live: `python -m part2.askbox "how did we do on protein bar this week?" --db data/quickshelf.db --json` → mode=llm, provider=gemini, model=gemini-3.5-flash-lite, verified=True, unverified_numbers=[]; numbers equal the deterministic answer (organic 35.7%, −6.1 pp; sponsored 2.6%, −5.2 pp; coverage 77/77). Frontend confirmed the key string is absent from stdout/stderr. Reported by frontend; the coordinator didn't rerun it (the key is only in C's worktree).
 - `NETR_LLM_EVALS=1` evals on the real DB: fallback 28/28; **LLM 18/28** (0 skipped; 16 LLM answers kept, 8 replaced by the template). Failures: A) 3 misrounded numbers the verifier passed (verifier gap); B) 3 missing coverage/deep-gap statements; C) aliased store refused, and a missing period read as 14 days; D) 2 eval-phrase bugs. Also seen: the model wrote "PeakFuel" with U+FFFD characters (model output; the verifier doesn't check text).
 - D-44 fixes approved; one rerun. R-05 marked as materialised.
+
+### 2026-12-05 · coordinator · R-05 fixes verified (frontend `9a8fd6e`)
+- Clean checkout, no keys: `Ran 112 tests in 15.818s` / `OK`. Deterministic evals: real DB `28/28`, fixture `28/28`. Paths only inside C's area; no key-shaped strings; no scenario literals in the new tests.
+- Live LLM rerun (frontend, at `b21cc0c`, reported): `pass rate: 26/28 = 0.929 (skipped 0)`, no 429s; honest 23/28 (D-45). The 9a8fd6e fix isn't measured live yet.
