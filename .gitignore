@@ -5,3 +5,9 @@ data/
 .env
 part1_zepto/har/
 __pycache__/
+
+# Part 1 secrets: HAR captures and session values must never be committed (R-11)
+*.har
+*.har.json
+part1_zepto/.env
+part1_zepto/raw/
