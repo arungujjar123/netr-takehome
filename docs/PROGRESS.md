@@ -90,3 +90,10 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - Aggregation checked in the code: per-observation share, then mean over measured observations (§5).
 - Generic detection on the fixture (frontend's report): largest volume-weighted organic drop protein bar × Bengaluru −11.1 pp; Brawn sponsored share +42.9 pp there, above its prior max since 2026-11-11; P001 stock alerts at S04/S05 since 2026-11-11. These match PROBE_FINDINGS §3 (probe data), found without hardcoding.
 - D-38 interpretations, D-39 note on how independent indep_sql.py is. C-02/C-03 IN_PROGRESS.
+
+### 2026-12-05 · coordinator · C-02/C-03/C-04 verified
+- Frontend @ `f7d0964` (b812077 C-02, 14dd528 C-03, f7d0964 C-04). Outside C's paths: only the two accepted tests/part2 files. No key-shaped strings in the tree (`git grep` for AIza…/sk-…/sk-ant-).
+- Coordinator, clean checkout + fresh fixture, no keys set: `python -m unittest discover -s tests -t .` → `Ran 99 tests in 16.882s` / `OK`. `python -m part2.askbox.evals --db data/fixture.db` → `pass rate: 28/28 = 1.0 (skipped 0)` (fallback mode).
+- Screenshot `part2/dashboard/screenshots/dashboard_fixture.png` reviewed: headline (what changed, where, who gained organic and sponsored, stock check), separate organic/sponsored tiles with coverage, keyword table by volume, store table with the alias noted, stock alert/watch with since-dates, competitors with "ahead since", trust panel naming all 5 injected unmeasured cells + alias + 70 empty searches, definitions. P2 nit: the headline is 5 sentences, long for a 30-second read.
+- Rule-2 nit: `tests/part2/askbox/test_verifier.py` builds its synthetic envelope from real scenario facts (S01 502 caveat, since 2026-11-11). It isn't an assertion about data, but it should use neutral values.
+- C-03 BLOCKED only on the live Gemini check (needs your key). D-40 (verifier ×100 bug, AI disagreement), D-41 (null wording).
