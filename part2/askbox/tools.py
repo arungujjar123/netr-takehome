@@ -14,7 +14,7 @@ from part2.analytics.ops import Ops, ScopeError
 _DATE = {"type": "string", "description": "Absolute date YYYY-MM-DD inside the data range"}
 _KWS = {"type": "array", "items": {"type": "string"}, "description": "Keywords to include (default: all)"}
 _STORES = {"type": "array", "items": {"type": "string"},
-           "description": "Store ids or names (default: all canonical stores). Aliases map to their canonical store"}
+           "description": "Store ids or names (default: all canonical stores). An aliased store (a duplicate of another store) is valid input: it is mapped to its canonical store and a caveat says so"}
 _CITY = {"type": "string", "description": "City name (default: all cities)"}
 _BRAND = {"type": "string", "description": "Brand (default Peakfuel)"}
 _METRIC = {"type": "string", "enum": ["organic_share", "sponsored_share", "presence", "in_stock_rate"]}
@@ -27,7 +27,8 @@ def _obj(props, required):
 TOOL_SPECS = [
     {"name": "list_scope",
      "description": "Valid stores (with aliases), cities, keywords with monthly searches, brands, the data day range, "
-                    "the latest data day and named periods (latest, this_week, last_week) as absolute dates.",
+                    "the latest data day and named periods (latest, this_week, last_week) as absolute dates. "
+                    "Aliased stores are listed so you can name them; pass them to the other tools as usual.",
      "parameters": _obj({}, [])},
     {"name": "visibility",
      "description": "Brand visibility over a period: organic_share, sponsored_share, presence, in_stock_rate, best "

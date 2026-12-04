@@ -266,5 +266,25 @@ class ValidationTest(OpsTestBase):
         self.assertEqual(a["value"]["organic_share"], b["value"]["organic_share"])
 
 
+
+class DisplayStringTest(unittest.TestCase):
+    """R-05: display strings the LLM copies verbatim. Pure function, neutral input."""
+
+    def test_add_displays(self):
+        from part2.analytics.ops import add_displays
+        v = add_displays({"organic_share": {"value": 0.3295, "baseline": 0.3726, "delta_pp": -4.31},
+                          "best_organic_position": {"value": 2, "display": "2"},
+                          "rows": [{"keyword": "kw-a", "a": 0.0659, "b": 0.0781, "delta_pp": 0.0}],
+                          "latest": {"value": 1.0, "first_to_last_delta_pp": 2.5},
+                          "coverage": {"expected_obs": 20, "measured_obs": 19, "weighted_coverage": 0.95}})
+        self.assertEqual(v["organic_share"]["value_display"], "33.0%")
+        self.assertEqual(v["organic_share"]["baseline_display"], "37.3%")
+        self.assertEqual(v["organic_share"]["delta_display"], "\u22124.3 pp")
+        self.assertEqual(v["best_organic_position"], {"value": 2, "display": "2"})   # integers untouched
+        self.assertEqual((v["rows"][0]["a_display"], v["rows"][0]["delta_display"]), ("6.6%", "\u00b10.0 pp"))
+        self.assertEqual((v["latest"]["value_display"], v["latest"]["first_to_last_delta_display"]), ("100.0%", "+2.5 pp"))
+        self.assertEqual(v["coverage"]["display"], "19 of 20 searches measured (95.0% volume-weighted)")
+        self.assertNotIn("value_display", v["coverage"])
+
 if __name__ == "__main__":
     unittest.main()

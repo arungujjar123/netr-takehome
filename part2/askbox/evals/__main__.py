@@ -107,8 +107,12 @@ def expect(name, conn, s, q):
     elif name == "stock_alerts":
         streaks = X.stock_streaks(conn, D)
         alerts = {k: v for k, v in streaks.items() if v[0] >= 3}
+        titles = X.product_titles(conn)
         for (pid, store), (_n, since) in alerts.items():
-            e["contains"] += [pid, store, since]
+            e["contains"] += [store, since]
+            # eval fix (R-05): a product may be named by its id OR its title; the id alone is not what a brand
+            # manager reads, and requiring it failed correct LLM answers that named the product
+            e["contains_any"].append([pid] + ([titles[pid]] if titles.get(pid) else []))
         if not alerts:
             e["contains_any"] = [["no persistent", "nothing is out of stock", "no stock-out"]]
     elif name == "trend_latest":
@@ -149,7 +153,7 @@ def expect(name, conn, s, q):
         e["contains_any"] = [[f"{me} of {ex}", f"{me}/{ex}", f"{me} out of {ex}"]]
         if s["partial_status"] == "partial":       # first screen measured, positions 9+ not
             e["contains"] = [d]
-            e["contains_any"].append(["positions 9+", "9+ not measured", "positions 9 and below", "beyond position 8"])
+            e["contains_any"].append(["positions 9+", "9+ not measured", "positions 9 and below", "positions 9 and beyond", "beyond position 8"])
         else:                                        # a first-screen search was not measured: name it
             e["contains"] = [d, s["partial_store"], s["partial_kw"]]
     elif name == "partial_cell":
@@ -157,7 +161,7 @@ def expect(name, conn, s, q):
         e["contains"] = [d]
         if s["partial_status"] == "partial":
             e["pcts"] = [_m(conn, "organic_share", (d, d), keywords=[kw], stores=[st])]
-            e["contains_any"] = [["positions 9+", "9+ not measured", "positions 9 and below", "beyond position 8"]]
+            e["contains_any"] = [["positions 9+", "9+ not measured", "positions 9 and below", "positions 9 and beyond", "beyond position 8"]]
         else:
             e["contains_any"] = [["not measured", "wasn't measured", "was not measured", "no measured"]]
             e["not_contains"] = ["0.0%"]

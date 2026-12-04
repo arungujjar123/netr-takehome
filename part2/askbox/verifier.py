@@ -101,7 +101,7 @@ def _numbers_in_text(text):
             v = float(whole.replace(",", "") + (frac or ""))
         except ValueError:
             continue
-        out.append((v, len(frac) - 1 if frac else 0, (unit or "").lower(), mo.group(0).strip(), mo.end()))
+        out.append((v, len(frac) - 1 if frac else 0, (unit or "").lower(), mo.group(0).strip(), mo.end(), mo.start()))
     return out
 
 
@@ -142,6 +142,80 @@ def _matches(x, dp, candidates):
     return any(abs(c - x) <= tol for c in candidates)
 
 
+# ---- metric binding (R-05). A % or pp whose clause names a metric must equal that metric's value (at the shown
+# precision), not just any number in the tool output. Simple rule: the nearest metric name before the number in the
+# same sentence decides. A metric value inside a list row (a keyword, store, brand, city) is eligible only if the row's
+# name appears in that sentence; top-level values always are. Numbers that cannot be bound use the general rule.
+METRIC_NAMES = (
+    ("sponsored_share", re.compile(r"\bsponsored\b", re.I)),
+    ("organic_share", re.compile(r"\borganic\b", re.I)),
+    ("in_stock_rate", re.compile(r"\bin[- ]stock\b", re.I)),
+    ("presence", re.compile(r"\bpresence\b|\bon the first screen in\b", re.I)),
+)
+METRIC_KEYS = {m for m, _ in METRIC_NAMES}
+LIST_METRIC = {"organic": "organic_share", "sponsored": "sponsored_share"}
+SHARE_FIELDS = ("value", "baseline", "a", "b", "comparison_max")
+QUAL_KEYS = ("keyword", "brand", "store_id", "name", "city")
+UNBIND_AFTER = re.compile(r"^\s*(?:volume[- ]weighted|coverage)", re.I)
+UNBIND_BETWEEN = re.compile(r"\b(?:coverage|volume[- ]weighted|searches measured)\b", re.I)
+SENTENCE_END = re.compile(r"[.;:!?](?=\s)|\n")
+
+
+def metric_occurrences(envelopes):
+    """-> list of (metric, kind, number, qualifiers); kind 'share' (in percent) or 'delta' (pp)."""
+    occ = []
+
+    def add(metric, d, quals):
+        for k in SHARE_FIELDS:
+            v = d.get(k)
+            if isinstance(v, float):
+                occ.append((metric, "share", abs(v) * 100.0, quals))
+        for k, v in d.items():
+            if (k == "delta_pp" or k.endswith("_delta_pp")) and isinstance(v, (int, float)) and not isinstance(v, bool):
+                occ.append((metric, "delta", abs(v), quals))
+
+    def walk(x, metric, quals, in_list):
+        if isinstance(x, list):
+            for y in x:
+                walk(y, metric, quals, True)
+        elif isinstance(x, dict):
+            if in_list:
+                quals = quals | {x[k].lower() for k in QUAL_KEYS if isinstance(x.get(k), str)}
+            if isinstance(x.get("metric"), str) and x["metric"] in METRIC_KEYS:
+                metric = x["metric"]
+            if metric and "expected_obs" not in x:
+                add(metric, x, quals)
+            for k, v in x.items():
+                if k in ("coverage", "coverage_a", "coverage_b", "scope", "args", "sql"):
+                    continue
+                if isinstance(v, (dict, list)):
+                    walk(v, k if k in METRIC_KEYS else LIST_METRIC.get(k, metric), quals, False)
+
+    for env in envelopes:
+        walk(env.get("value"), None, frozenset(), False)
+    return occ
+
+
+def _bind(text, start, end, unit, occ):
+    """-> (metric, candidate numbers) when the number is bound to a named metric, else None."""
+    kind = "share" if unit in ("%", "percent") else "delta" if unit.startswith("p") else None
+    if kind is None or UNBIND_AFTER.match(text[end:]):
+        return None
+    s0 = max((m.end() for m in SENTENCE_END.finditer(text, 0, start)), default=0)
+    m_end = SENTENCE_END.search(text, end)
+    sentence = text[s0:m_end.start() if m_end else len(text)].lower()
+    window = text[s0:start]
+    best = None
+    for name, rx in METRIC_NAMES:
+        for mo in rx.finditer(window):
+            if best is None or mo.end() > best[1]:
+                best = (name, mo.end())
+    if best is None or UNBIND_BETWEEN.search(window[best[1]:]):
+        return None
+    cands = {n for m, k, n, q in occ if m == best[0] and k == kind and (not q or any(x in sentence for x in q))}
+    return (best[0], cands) if cands else None
+
+
 def verify(answer: str, envelopes, question: str = "", default_year: int | None = None):
     """-> (verified: bool, unverified: list[str])"""
     if default_year is None:
@@ -157,8 +231,17 @@ def verify(answer: str, envelopes, question: str = "", default_year: int | None 
         text = r.sub(" ", text)
     dates, text = extract_dates(text, default_year)
     bad = [d for d in dates if d not in ok_dates]
-    for v, dp, unit, raw, end in _numbers_in_text(text):
+    occ = metric_occurrences(envelopes)
+    for v, dp, unit, raw, end, start in _numbers_in_text(text):
         is_metric = bool(unit) or dp > 0
+        bound = _bind(text, start, end, unit, occ)
+        if bound is not None:
+            name, candidates = bound
+            # exact string match at the shown precision, the way the envelope's *_display strings are formatted, so
+            # a value on a rounding tie (0.3295 -> "33.0%") admits only one reading
+            if f"{v:.{dp}f}" not in {f"{c:.{dp}f}" for c in candidates}:
+                bad.append(f"{raw} (not the {name} value)")
+            continue
         if _matches(v, dp, metric):
             continue
         if not is_metric and (_matches(v, dp, non_metric) or NON_METRIC_FOLLOW.match(text[end:]) and
