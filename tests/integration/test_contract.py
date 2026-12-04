@@ -137,6 +137,37 @@ class ConfigTest(unittest.TestCase):
         self.assertNotIn("secret-value-123", repr(s))
         self.assertNotIn("secret-value-123", repr(config.get_settings({"GEMINI_API_KEY": "secret-value-123"})))
 
+    def _load(self, data: bytes):
+        import contextlib, io, os
+        name = "NETR_TEST_DOTENV_KEY"
+        os.environ.pop(name, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / ".env"
+            p.write_bytes(data)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                config.load_dotenv(p)
+        return os.environ.pop(name, None), err.getvalue()
+
+    def test_dotenv_encodings_from_windows_editors(self):
+        line = "# comment\nNETR_TEST_DOTENV_KEY=abc123\n"
+        cases = {
+            "utf-8": line.encode("utf-8"),
+            "utf-8 BOM (PS 5.1 Set-Content -Encoding utf8)": b"\xef\xbb\xbf" + line.encode("utf-8"),
+            "utf-16 LE BOM (PS 5.1 '>')": line.encode("utf-16"),
+            "utf-8 CRLF": line.replace("\n", "\r\n").encode("utf-8"),
+        }
+        for label, data in cases.items():
+            value, err = self._load(data)
+            self.assertEqual(value, "abc123", label)
+            self.assertEqual(err, "", label)
+
+    def test_dotenv_undecodable_warns_and_never_crashes_or_leaks(self):
+        value, err = self._load(b"NETR_TEST_DOTENV_KEY=\xff\xfa\xfb secret-ish\n")
+        self.assertIsNone(value)
+        self.assertIn("ignoring it", err)
+        self.assertNotIn("secret-ish", err)
+
     def test_settings_defaults(self):
         s = config.get_settings({})
         self.assertEqual(s.base_url, "http://127.0.0.1:8765")

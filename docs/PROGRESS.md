@@ -104,3 +104,23 @@ Each entry: date/time · session · task ID · what was done · **commands run a
 - dashboard_real.png reviewed: one bold lead sentence; 55 deep gaps grouped on 2026-11-09; "every expected first-screen search was measured"; alias and 70 empty searches explained.
 - README draft saved: docs/readme_drafts/C_frontend.md, with one false claim corrected ("the reviewer recomputed key metrics" → the coordinator's headline check; the reviewer will recompute more).
 - Open: the live Gemini check + an LLM-mode eval run (C-03/C-04), waiting on your key in C:\netr-part2-ui\.env.
+
+### 2026-12-05 · coordinator · merges, integration, .env fix, Part 1 status
+- Step 2: `coord/contract-clarifications` → `main` = `75e76b1` (normal merge, pushed). main suite: `Ran 34 tests in 2.933s` / `OK`.
+- Step 3a: `integration` created from main; + `feature/part2-data-pipeline` (bc6b144) = `37947bd`. Suite: `Ran 73 tests in 137.253s` / `OK (skipped=1)`. Pushed.
+- Step 3b: + `feature/part2-dashboard-askbox` (b2c8361; C-05 verified on the real DB beforehand) = `1367b98`, no conflicts. Suite: `Ran 138 tests in 152.636s` / `OK (skipped=1)`; evals on the verified real DB copy: `pass rate: 28/28 = 1.0 (skipped 0)`. Pushed.
+- Live Gemini check: BLOCKED. No `.env` exists in C:
+etr-part2-ui (frontend's check; the coordinator checked existence only, not contents, in all three worktrees). Waiting for you to create it.
+- D-42 `.env` encoding fix on `coord/dotenv-encoding`; contract tests `Ran 21` / `OK` (new: UTF-8, BOM, UTF-16, CRLF, undecodable).
+- Part 1 (netr-zepto, now reachable as `netr-part1-a7`): A-01 reported done at `365d4d4` (endpoints in ENDPOINTS.md; secret scan of 453 HAR values, 0 hits, as reported). R-01 triggered (AWS WAF). D-43 pending your confirmation. **Not verified by the coordinator** (Part 1 is off-limits).
+- Untracked `part1_zepto/` appeared in the main checkout C:
+etr-takehome (not created by the coordinator). Not read, never staged; flagged to you.
+
+### 2026-12-05 · netr-frontend (relayed) · live Gemini + LLM-mode evals
+- Live: `python -m part2.askbox "how did we do on protein bar this week?" --db data/quickshelf.db --json` → mode=llm, provider=gemini, model=gemini-3.5-flash-lite, verified=True, unverified_numbers=[]; numbers equal the deterministic answer (organic 35.7%, −6.1 pp; sponsored 2.6%, −5.2 pp; coverage 77/77). Frontend confirmed the key string is absent from stdout/stderr. Reported by frontend; the coordinator didn't rerun it (the key is only in C's worktree).
+- `NETR_LLM_EVALS=1` evals on the real DB: fallback 28/28; **LLM 18/28** (0 skipped; 16 LLM answers kept, 8 replaced by the template). Failures: A) 3 misrounded numbers the verifier passed (verifier gap); B) 3 missing coverage/deep-gap statements; C) aliased store refused, and a missing period read as 14 days; D) 2 eval-phrase bugs. Also seen: the model wrote "PeakFuel" with U+FFFD characters (model output; the verifier doesn't check text).
+- D-44 fixes approved; one rerun. R-05 marked as materialised.
+
+### 2026-12-05 · coordinator · R-05 fixes verified (frontend `9a8fd6e`)
+- Clean checkout, no keys: `Ran 112 tests in 15.818s` / `OK`. Deterministic evals: real DB `28/28`, fixture `28/28`. Paths only inside C's area; no key-shaped strings; no scenario literals in the new tests.
+- Live LLM rerun (frontend, at `b21cc0c`, reported): `pass rate: 26/28 = 0.929 (skipped 0)`, no 429s; honest 23/28 (D-45). The 9a8fd6e fix isn't measured live yet.

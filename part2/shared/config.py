@@ -7,6 +7,7 @@ is loaded for convenience; it never overrides variables already set.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -27,11 +28,28 @@ FALLBACK = "fallback"
 
 
 def load_dotenv(path: Path | None = None) -> None:
-    """Minimal KEY=VALUE loader. Existing environment variables win."""
+    """Minimal KEY=VALUE loader. Existing environment variables win.
+
+    Accepts the encodings Windows editors produce: UTF-8 with or without a BOM
+    (PowerShell 5.1 Set-Content -Encoding utf8 adds one) and UTF-16 with a BOM
+    (PowerShell 5.1 `>`). An undecodable file is skipped with a warning on
+    stderr: the app keeps running in deterministic mode and never crashes.
+    Values are never printed.
+    """
     path = path or REPO_ROOT / ".env"
     if not path.is_file():
         return
-    for line in path.read_text(encoding="utf-8").splitlines():
+    raw = path.read_bytes()
+    try:
+        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            text = raw.decode("utf-16")
+        else:
+            text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        print(f"warning: {path} is not UTF-8 or UTF-16 text; ignoring it. "
+              "Save it as UTF-8 (e.g. Notepad > Save as > Encoding: UTF-8).", file=sys.stderr)
+        return
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
