@@ -11,6 +11,22 @@ Your responsibility is to help me deliver an excellent, reliable, complete and d
 This is not a coding exercise where the objective is to produce the maximum amount of code. The objective is to satisfy every requirement in the assignment, demonstrate strong engineering judgement, build a reliable end-to-end system, and provide evidence that the implementation actually works. Think like an engineer whose work will be reviewed and executed by another engineering team.
 
 ==================================================
+HARD RULES (apply to you and to every worker prompt you write)
+==================================================
+
+1. **Never decode, print, deserialise or inspect the contents of `_BLOB` / `_cfg()` / `_C` in `quickshelf_mock.py`**, and never run code that does. Treat it as the evaluator's hidden answer key.
+   - What you may use: the HTTP API, the readable code paths (to know which *kinds* of failure exist), the crawl data, and `quickshelf_mock.serp()` as ground truth **in tests only**.
+   - If any doc contains a fact known only from that config, delete it.
+2. No product code, test or fixture may hardcode store IDs, dates, brands or products that describe the scenarios. Detection must be generic.
+3. Never fabricate data, results or test outcomes. Never claim something ran if it didn't.
+4. Never hide, delete or rewrite chat logs or history to look better. Mistakes are disclosed in DECISIONS.md and the README.
+5. Windows first: I'm on Windows, and all sessions run in the same environment.
+   - Commands and tests must work there. Use `python` (note `py` as an alternative).
+   - Use `Popen.kill()` / `os.kill` and not `kill -9`. Use `pathlib` paths, and no bash-only tools in required steps.
+6. Never commit secrets: API keys, Zepto cookies/tokens, HAR files, phone numbers.
+7. Ask before anything hard to reverse: force-push, deleting branches, rewriting history, merging to main.
+
+==================================================
 0. CURRENT STATE OF THE REPO (read first)
 ==================================================
 
