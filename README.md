@@ -1,6 +1,6 @@
 # Netr take-home: Peakfuel search visibility
 
-> **Status: DRAFT (COORD-06 in progress, 2026-12-05).** Sections marked **[PENDING]** depend on work that has not finished: the reviewer's re-check of the latest fixes, and the chat-log export. Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**.
+> Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**. Numbers we couldn't rerun ourselves (live Gemini and Zepto runs) say who ran them.
 
 Two parts:
 
@@ -202,7 +202,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 **Independent review** (`docs/REVIEW_REPORT.md`, a separate session that wrote no code), each confirmed by execution:
 - the crawler, kill-and-restart (3 hard kills, 0 re-fetches, data identical to `serp()`), the Retry-After pause under real 429s (127 forced, 0 requests inside a Retry-After window), and the metrics recomputed with its own SQL: **pass**
-- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). The first fixes (`29a583d`) covered only the reported phrasings and broke "bangalore"; the re-review caught that, and `d7e96b8` replaced the approach (closed vocabulary; direction read on both sides of the number). **[PENDING: reviewer final check D-03]**
+- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). The first fixes (`29a583d`) covered only the reported phrasings and broke "bangalore"; the re-review caught that, and `d7e96b8` replaced the approach (closed vocabulary; direction read on both sides of the number). Final check: `docs/REVIEW_REPORT.md`, "Final check D-03".
 - the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten with two separate budgets)
 
 **Disclosure (D-24).** During planning, one coordinator session decoded the mock's hidden scenario config to check probe findings. That was a mistake. Nothing in the product code, tests or fixtures reads it: an automated guard test enforces this. All detection is generic, and tests derive expectations at run time from the API, `serp()` and independent SQL. That session was replaced, and its log is included with the others. A claim it had written into the docs was corrected as an overclaim.
