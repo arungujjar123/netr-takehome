@@ -1,6 +1,6 @@
 # Netr take-home: Peakfuel search visibility
 
-> **Status: DRAFT (COORD-06 in progress, 2026-12-05).** Sections marked **[PENDING]** depend on work that has not finished: the ask-box fixes from the independent review (`docs/REVIEW_REPORT.md`), one Part 1 decision, and the chat-log export. Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**.
+> **Status: DRAFT (COORD-06 in progress, 2026-12-05).** Sections marked **[PENDING]** depend on work that has not finished: the ask-box fixes from the independent review (`docs/REVIEW_REPORT.md`) and the chat-log export. Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**.
 
 Two parts:
 
@@ -108,35 +108,44 @@ Accepted limitations: the 12 s timeout is per socket read, not per request (R-23
 
 ## Running it every night: 40 stores × 150 keywords × 4 times a day
 
-**Inputs [measured on the supplied config, 2,016 searches]:** 2.81 pages per search, 3.09 requests per search (10% overhead from retries), 228 ms mean latency (8 s max), 17.9 MB of database per full run (7.3 MB of it raw bodies).
+**The arithmetic:** 40 stores × 150 keywords = **6,000 searches per run**; × 4 runs = **24,000 searches a day**. Every metric on the page uses positions 1–8, the first screen, which is always on page 1. So the floor is **one request per search: 6,000 requests per run**. Deeper positions multiply that.
 
-**The real constraint is the platform's rate, not our code.** Our Part 1 policy for real Zepto (D-43) is one session at one request every 2–3 s, with no account farming or proxy rotation. **[measured, Part 1 run]** 312 requests in 13 min ≈ 0.40 req/s; 26 rows per page; positions 1–8 (the first screen, which every metric uses) are always on page 1; a full-depth query averaged 10.1 pages.
+There are two very different rate budgets, so here they are separately.
 
-At that pace:
-- **Full depth** = 6,000 queries × ~10 pages ≈ 60,000 requests ≈ **42 h per run**. Infeasible, even once a day.
-- **First screen only** = 6,000 page-1 requests + 40 location calls ≈ **4.2 h per run**. That fits inside each 6-hour window from one session, with about 1.8 h to spare for retries; 4 runs ≈ 17 h of crawling a day.
+### Budget A: the QuickShelf mock (≤ 10 rps allowed)
 
-So the nightly design is:
-1. **Page 1 for every store × keyword, 4 times a day.** This is the product: the first screen.
-2. **Deep pages only on a slow rotation** in whatever time is left (e.g. one city's top keywords per day), labelled as such, so deeper positions show as "not measured" rather than stale.
-3. **Weight by demand.** If the budget gets tight, the top keywords by search volume keep 4 runs a day and the tail drops to 1.
-4. **More throughput only by agreement with the platform** (a data partnership or a sanctioned rate), never by multiplying accounts or IPs.
+**Inputs [measured on the supplied config, 2,016 searches]:** 2.81 pages per search, 3.09 requests per search (10% overhead from retries), 228 ms mean latency (8 s max), 17.9 MB of database per full run (7.3 MB of it raw bodies). The reviewer reproduced 3.07 requests per search and 17.7 MB.
 
-**Cost [assumed, order of magnitude]:**
-- One small always-on VM runs the crawler, checks and page.
-- Storage: page-1 raw responses are ≈ 65 KB each **[measured, Part 1 sample]**, so ≈ 1.6 GB/day uncompressed. Compressed and aged out after 30 days, that's a few GB.
-- The LLM is paid per question, at the provider's current list price; a small model keeps it to a few tool-calling requests per question.
-- The real cost is the platform relationship, not compute.
+- **First screen only:** 6,000 requests ≈ 10 min at 10 rps.
+- **Full depth:** 6,000 × 3.09 ≈ 18,500 requests ≈ 31 min at 10 rps, or ≈ 42 min at our measured 7.3 req/s. Four runs a day ≈ 74,000 requests ≈ 2–3 h, well inside four 6-hour windows.
+- **Concurrency:** 10 rps × 0.23 s ≈ 2.3 busy workers on average; 6–12 workers absorb slow stores. The rate limit is the bottleneck, not threads. The reviewer saw `--rps 20` reach only ≈ 9.8 req/s for this reason.
 
-**Projection on the mock's rules [assumed: the same page depth and failure rates, with about 10 rps allowed per client as on QuickShelf]:**
-- One run = 6,000 searches × 3.09 ≈ **18,500 requests**: ≈ 31 min at 10 rps, ≈ 42 min at our measured 7.3 req/s. Four runs a day ≈ 74,000 requests, 2–3 hours of crawling inside four 6-hour windows, leaving room for retries and backfill.
-- **Rate budget:** one global limiter below the platform's limit, shared by all workers. With several machines, split the budget or keep it in a shared store; a per-machine limiter knows only its own requests.
-- **Concurrency:** 10 rps × 0.23 s ≈ 2.3 busy workers on average; 6–12 workers absorb slow stores. The rate limit is the bottleneck, not threads.
+### Budget B: real platforms (our Zepto policy: one request every 2–3 s per session, D-43)
+
+**Inputs [measured, Part 1 live run]:** 312 requests in 13 min ≈ **0.40 req/s**; ≈ 26 results per page; a full-depth search averaged **10.1 pages**.
+
+- **First screen only:** 6,000 requests ÷ 0.40 req/s = 15,000 s ≈ **4.2 h per run with one worker**, which fits a 6-hour slot with ≈ 1.8 h to spare for retries and the 40 location calls. Four runs ≈ 17 h of crawling a day.
+- **Full depth:** 6,000 × 10.1 ≈ 60,000 requests ≈ **42 h per run**. That doesn't fit even once a day.
+- **So the design crawls page 1 for every store × keyword, 4 times a day.** Deeper pages are crawled only in leftover time on a slow rotation (e.g. one city's top keywords a day) and are labelled with their date, so they show as "not measured today" rather than stale. If the budget tightens, the highest-volume keywords keep 4 runs a day and the tail drops to 1.
+- **More depth or more frequency is a business and permission decision, not an engineering one.** It needs a higher rate agreed with the platform, or a data partnership. We would not try to get around rate limits or bot protection.
+
+### What changes in the code (both budgets)
+- **Rate budget:** one global limiter below the agreed rate, shared by all workers. With several machines, split the budget or keep it in one shared store, so the total never exceeds what's agreed.
 - **Scheduling:** one crawl per window (e.g. 00/06/12/18), with `run_slot` added to the task key so resume works unchanged. A run still going when the next window opens is closed as partial, and its coverage says so; never two crawlers on one slot.
-- **Monitoring:** per run, pages done and gave up, attempts by outcome, req/s, 429 and soft-empty rates, and first-screen and deep coverage per day. All of these exist today in `status`, `fetch_log` and `check_results`.
-- **Alerts [assumed thresholds]:** first-screen coverage < 98% for a window; soft-empty or 5xx rate > 2× its 7-day median; any store mismatch or malformed response (a platform contract change); an alias appearing or vanishing; a run not finished by the end of its window.
-- **Backfill:** plan the missing keys with `--stores/--keywords/--days` and rerun (done pages are skipped); use `--retry-gave-up` once the platform recovers, at a lower rps.
-- **Storage:** ≈ 53 MB per run, ≈ 6.5 GB a month with raw bodies inline. At that size, move raw bodies to compressed per-run files (keeping the link), move to Postgres or one SQLite per run, and age out raw bodies after N days.
+- **A `--depth first-screen|full` option:** the crawler already plans pages from `has_next`; first-screen mode plans page 1 only.
+- **Monitoring:** per run, pages done and gave up, attempts by outcome, req/s, 429 and soft-empty rates, and first-screen coverage per day. These exist today in `status`, `fetch_log` and `check_results`.
+- **Alerts [assumed thresholds]:** first-screen coverage < 98% for a window; soft-empty or 5xx rate > 2× its 7-day median; any store mismatch or malformed response (a contract change); an alias appearing or vanishing; a run not finished by the end of its window; any bot challenge (stop the run, don't retry).
+- **Backfill:** plan the missing keys with `--stores/--keywords/--days` and rerun (done pages are skipped); use `--retry-gave-up` once the platform recovers, at a lower rate.
+
+### Cost [assumed, order of magnitude; check current prices]
+- **Compute:** one small always-on VM (2 vCPU, 4 GB) runs the crawler, checks, page and ask-box. The crawl is I/O-bound at 0.4–10 req/s, so roughly the cheapest tier from any cloud provider.
+- **Storage growth:**
+  - Mock-style responses: ≈ 53 MB per full-depth run, ≈ 210 MB a day.
+  - Real platform, first screen only: page-1 responses are ≈ 65 KB **[measured, Part 1 sample]** × 24,000 ≈ **1.6 GB a day raw**, a few hundred MB compressed. Parsed rows are a small fraction of that.
+  - Keep raw responses 30 days, compressed, then age them out; keep parsed rows indefinitely. That's tens of GB a month at most.
+- **Monitoring:** the run metrics above, plus an uptime check and an alert channel (email or Slack): free or near-free tiers at this size.
+- **LLM:** paid per question at the provider's list price; a small model and a few tool calls per question keep it low.
+- **The dominant cost is the platform relationship** (any data agreement), not infrastructure.
 
 ---
 
@@ -155,12 +164,14 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 | D-45 | Our fix for D-44 | Added whole-range coverage to refusals and to answers about a narrower scope | Live rerun; we report 23/28, not the eval's 26/28 |
 | D-37 / D-32 | The coordinator's own docs | Wrong page-count expectation; "any partial day is untrusted" contradicted the threshold rule | Backend crawl; fixture test |
 | C-05 | Dashboard trust banner and evals | 55 identical lines on the real data; an eval subject that couldn't be found on a finished crawl, so two trick questions were silently skippable | Running on the real crawl, not just the fixture |
+| Review P1-1 | Deterministic ask-box entity matching | Matched unknown names only when Capitalised: "how is kelloggs doing?" got Peakfuel's numbers, marked verified | Independent review |
+| Review P1-2 | Numeric verifier | Compared absolute values, so "up 6.1 pp" verified against a 6.1 pp drop; an unbound "90%" matched an unrelated in-stock value | Independent review |
+| Review P2-2 | The coordinator's planning notes | Said the 3-day stock rule flags only P001; it also flags two competitor products, which are noise (D-49) | Independent review, own SQL |
 
 **Independent review** (`docs/REVIEW_REPORT.md`, a separate session that wrote no code), each confirmed by execution:
 - the crawler, kill-and-restart (3 hard kills, 0 re-fetches, data identical to `serp()`), the Retry-After pause under real 429s (127 forced, 0 requests inside a Retry-After window), and the metrics recomputed with its own SQL: **pass**
 - two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). **[PENDING fixes]**
-- the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten)
-- a stock-alert claim in our planning notes that was too strong (also flags two competitor products as noise)
+- the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten with two separate budgets)
 
 **Disclosure (D-24).** During planning, one coordinator session decoded the mock's hidden scenario config to check probe findings. That was a mistake. Nothing in the product code, tests or fixtures reads it: an automated guard test enforces this. All detection is generic, and tests derive expectations at run time from the API, `serp()` and independent SQL. That session was replaced, and its log is included with the others. A claim it had written into the docs was corrected as an overclaim.
 
@@ -172,7 +183,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 | File | What |
 |---|---|
-| `output/zepto_search_results.csv` | **7,933 rows**: every product in the results, 30/30 locality × keyword cells. Header exactly as in the brief: `locality,keyword,position,product,brand,sponsored,price,in stock,units available,store_id,crawled_at` |
+| `output/zepto_search_results.csv` | **8,935 rows**: one row per listed slot, 30/30 locality × keyword cells (a product shown as an ad and again organically has two rows; `sponsored` separates them, D-46). Header exactly as in the brief: `locality,keyword,position,product,brand,sponsored,price,in stock,units available,store_id,crawled_at` |
 | `output/amul_only.csv` | **359 rows**: the same columns, brand = Amul, our chosen brand (D-07, D-23) |
 | `METHODOLOGY.md` | The half page: how we got the data, how we checked it, what we ran into, what we couldn't get |
 | `RUN_LOG.md` | Every request we sent, the resolved store per locality, the 30-cell coverage table |
@@ -186,13 +197,13 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 **How we checked it:**
 - `verify.py` → **PASS** [reported by the Part 1 session]. It checks the exact header, 30/30 groups, contiguous positions, no blanks, yes/no values, `amul_only` = the Amul subset, and 10 random rows re-derived from the raw responses.
-- The coordinator independently re-checked the committed CSVs: exact header, 7,933 / 359 rows, 30 groups, contiguous positions, no blank required fields, Amul file = the Amul rows exactly. A secret scan of all committed Part 1 files found no emails, phone numbers, tokens or cookies.
+- The coordinator independently re-checked the committed CSVs: exact header, 8,935 / 359 rows (1,849 sponsored, 404 out of stock), 30 groups, contiguous positions, no duplicate positions, no blank required fields, Amul file = the Amul rows exactly. A secret scan of all committed Part 1 files found no emails, phone numbers, tokens or cookies.
 
 **What we couldn't get, or chose:**
 - **Amul doesn't appear at all** for protein bar, energy drink, muesli and chips in any locality. That's a real result, not a gap.
 - **Two "ice cream" cells** (Whitefield, Yelahanka) stopped at our 15-page cap (≈ 410 rows each), so deeper positions are missing there.
 - **`units available`** is Zepto's `availableQuantity`. Whether it's true inventory or a capped number is not proven.
-- **Repeated listings:** when a product appears twice in one list (usually its sponsored slot and then its organic slot), the CSV keeps the first position. **[PENDING decision, D-46]**
+- **Repeated listings:** a product shown twice in one list (usually an ad slot, then its organic slot) has a row for each slot (1,002 such rows), so organic rank isn't lost behind the ad (D-46).
 - The full raw archive stays local; only the 4 redacted samples are committed. On a fresh clone, `verify.py` can check structure but not the raw re-derivation.
 
 `output/har_parser_demo.csv` is **not** the deliverable. It was parsed from browser captures during discovery, and says so on its first line.
