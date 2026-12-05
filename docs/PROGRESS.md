@@ -137,3 +137,9 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - Approved: one targeted live Gemini rerun of the 5 questions affected by D-45, with a delay between calls; relayed to frontend. The result will be recorded as measured.
 - You are filling in part1_zepto/.env in netr-zepto's folder, and moving the HARs and screenshots from C:\netr-takehome\part1_zepto to C:\zepto-captures yourself.
 - Reviewer netr-review being started by you on a detached worktree of origin/integration (`6dab47c`), with the R-25 `--rps 20` item added.
+
+### 2026-12-05 · netr-zepto (relayed, not verified by the coordinator) · A-02 live smoke test
+- `137cbae` on feature/part1-zepto. 2 live requests with your own session from the gitignored .env: GET get_page → 200 (7,491 B), POST search "protein bar" page 0 → 200 (65,745 B); waf_action null on both; no retries.
+- Location works: Koramangala's primary store fingerprint (sha256[:8] ab83bd88) matches the browser's Koramangala store. Coordinates are approximate public ones (12.9352, 77.6245), not taken from the HAR.
+- request-signature is never sent by our client and was not enforced. The response had totalProductCount 348, 30 items, 15 sponsored, the returned term matched, and units available was present.
+- Whitefield and Yelahanka not yet tested live. The full collect.py waits for your go-ahead.
