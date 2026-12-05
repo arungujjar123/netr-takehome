@@ -150,8 +150,9 @@ There are two very different rate budgets, so here they are separately.
 - **Compute:** one small always-on VM (2 vCPU, 4 GB) runs the crawler, checks, page and ask-box. The crawl is I/O-bound at 0.4–10 req/s, so roughly the cheapest tier from any cloud provider.
 - **Storage growth:**
   - Mock-style responses: ≈ 53 MB per full-depth run, ≈ 210 MB a day.
-  - Real platform, first screen only: a page-1 response is 300–470 KB of compact JSON, or 29–46 KB gzipped **[measured on the committed Part 1 samples]**. × 24,000 a day ≈ **9–10 GB a day raw**, or ≈ **1 GB a day gzipped**. Parsed rows are a small fraction of that (a page is ≈ 30 rows).
-  - So raw responses are stored gzipped and kept 30 days (≈ 30 GB at steady state), then aged out; parsed rows are kept indefinitely. Disk, not compute, is the main infrastructure cost. (An earlier draft said ≈ 65 KB per response, which was the compressed size on the wire; corrected after review R-P2c.)
+  - Real platform, first screen only: a page-1 response is **307–479 KB** of compact JSON, ≈ 400 KB on average, or 30–47 KB gzipped **[measured on the 3 committed Part 1 page-1 samples]**. × 24,000 a day ≈ **10 GB a day raw** (≈ 290 GB a month), or ≈ **1 GB a day gzipped** **[arithmetic on the measured sizes]**. Parsed rows are a small fraction of that (a page is ≈ 30 rows).
+  - So raw responses are stored gzipped and kept 30 days (≈ 30 GB at steady state), then aged out; parsed rows are kept indefinitely. (An earlier draft said ≈ 65 KB per response, which was the compressed size on the wire; corrected after review R-P2c.)
+  - **Storage cost [assumed: ≈ $0.05–0.10 per GB-month for cloud block storage; check current prices]:** gzipped with 30-day retention ≈ 30 GB ≈ **$2–3 a month**; keeping raw uncompressed for 30 days ≈ 290 GB ≈ $15–30 a month, which is why we compress. Disk is the main infrastructure line, and still small.
 - **Monitoring:** the run metrics above, plus an uptime check and an alert channel (email or Slack): free or near-free tiers at this size.
 - **LLM:** paid per question at the provider's list price; a small model and a few tool calls per question keep it low.
 - **The dominant cost is the platform relationship** (any data agreement), not infrastructure.

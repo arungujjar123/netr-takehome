@@ -184,3 +184,7 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - **NEW:** R-P1a, a regression from 29a583d: "how are we doing in bangalore?" is refused (it answered at 0b9e6f9). R-P2a: Part 1 verify.py exits 1 on a fresh clone instead of skipping the raw check. R-P2b: 1,002 vs 1,006 repeat slots need one definition. R-P2c: the README's "≈ 65 KB per page-1 response" is about 6× low.
 - **R-P2c fixed by the coordinator:** committed page-1 samples measured at 300–470 KB of compact JSON and 29–46 KB gzipped → ≈ 9–10 GB/day raw, ≈ 1 GB/day gzipped. The 65 KB was the smoke test's byte count, apparently the compressed wire size. README corrected and the error disclosed.
 - Verdict still DO NOT SHIP. Owners: frontend R-P1a, P1-1, P1-2 (D-52); netr-zepto R-P2a, R-P2b.
+
+### 2026-12-05 · you → coordinator · D-02 fix plan (D-53)
+- Your decisions recorded as D-53 (they supersede D-52 where they differ: the eval may accept a store's name or ID; one more Gemini run; no coverage city filter). The coordinator sent frontend a correction, since its earlier message had said "no eval change, offline only".
+- README R-P2c: page-1 size 307–479 KB compact (≈ 400 KB average) / 30–47 KB gzipped, measured on the 3 committed page-1 samples (the coordinator's own measurement, in kB); ≈ 10 GB/day raw, ≈ 1 GB/day gzipped; assumed storage cost added ($2–3/month gzipped at 30-day retention).
