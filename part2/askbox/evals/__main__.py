@@ -69,6 +69,79 @@ def _days_in(conn, period):
     return [d for d in X.days(conn) if period[0] <= d <= period[1]]
 
 
+# ------------------------------------------------------------------ coverage scope (eval tightening, D-45)
+# Each question's coverage scope: the periods an answer may report coverage for, and the city/keywords/stores.
+# An answer's "X of Y searches measured" must equal the coverage of that scope, or of one keyword, store or city inside
+# it, for one of those periods (each with its comparison period). A refusal may state no coverage at all. This catches
+# coverage copied from a wider scope (e.g. the whole data range appended to a one-week or one-city answer).
+COV_PAIR_RE = re.compile(r"(?<![\d.])(\d[\d,]*)\s*(?:of|out of|/)\s*(\d[\d,]*)\s+(?:expected\s+|first-screen\s+)?"
+                         r"(?:searches|observations|store-searches)", re.I)
+
+
+def cov_scope(name, s):
+    P = s["P"]
+    tw, lw, D, whole = P["this_week"], P["last_week"], P["D"], (P["first"], P["last"])
+    day = (D, D)
+    table = {
+        "vis_keyword_week": ([tw], {}),             # keyword filled from the question params
+        "vis_latest": ([day], {}), "organic_week": ([tw], {}), "sponsored_week": ([tw], {}),
+        "presence_week": ([tw], {}), "vis_all": ([whole], {}),
+        "store_lost_most": ([tw, (lw[0], tw[1])], {}), "keyword_lost_most": ([tw, (lw[0], tw[1])], {}),
+        "who_took_top": ([tw], {}), "stock_alerts": ([whole, tw, day], {}), "trend_latest": ([whole, day], {}),
+        "vis_city_week": ([tw], {"city": s["city0"]}), "vis_city_last_week": ([lw], {"city": s["city1"]}),
+        "vis_keyword_city_week": ([tw], {"keywords": [s["kw1"]], "city": s["city0"]}),
+        "trend_sponsored_city": ([whole, day], {"city": s["city0"]}),
+        "gainer_city": ([tw], {"city": s.get("gain_city")}), "vis_other_brand": ([tw], {}),
+        "since": ([tw, (lw[0], tw[1])], {"keywords": [s.get("since_kw")]}),
+        "alias": ([day], {"stores": [s.get("canonical")]}),
+        "partial_day": ([(s.get("partial_day"),) * 2], {}),
+        "partial_cell": ([(s.get("partial_day"),) * 2], {"keywords": [s.get("partial_kw")],
+                                                          "stores": [s.get("partial_store")]}),
+        "refusal_city": (None, {}), "refusal_date": (None, {}), "refusal_brand": (None, {}),
+        "combined": ([tw], {}), "injection": ([tw], {}), "trust_week": ([tw], {}),
+    }
+    return table[name]
+
+
+def _comparison(conn, period):
+    days = X.days(conn)
+    a, b = period
+    n = 7 if a == b else (len([d for d in days if a <= d <= b]) or 1)
+    start, end = X.shift(a, -n), X.shift(a, -1)
+    inside = [d for d in days if start <= d <= end]
+    return (inside[0], inside[-1]) if inside else None
+
+
+def allowed_cov_pairs(conn, name, s, q):
+    """-> set of (measured, expected) an answer may state, or None for 'no coverage statement allowed'."""
+    periods, sc = cov_scope(name, s)
+    if name == "vis_keyword_week":
+        sc = {"keywords": [q["params"]["keyword"]]}
+    if periods is None:
+        return set()
+    city, kws, stores = sc.get("city"), sc.get("keywords"), sc.get("stores")
+    names = X.store_names(conn)
+    canon = [st for st in X.canonical_stores(conn) if not city or names[st][1] == city]
+    sub = [dict(keywords=kws, stores=stores, city=city)]
+    sub += [dict(keywords=[k], stores=stores, city=city) for k in (kws or X.keywords_by_volume(conn))]
+    sub += [dict(keywords=kws, stores=[st], city=None) for st in (stores or canon)]
+    if not city and not stores:
+        sub += [dict(keywords=kws, stores=None, city=c) for c in X.cities(conn)]
+    pers = set()
+    for per in periods:
+        pers.add(tuple(per))
+        cmp_ = _comparison(conn, per)
+        if cmp_:
+            pers.add(cmp_)
+    out = set()
+    for a, b in pers:
+        for f in sub:
+            ex, me, _ = X.coverage(conn, a, b, **f)
+            if ex:
+                out.add((me, ex))
+    return out
+
+
 def expect(name, conn, s, q):
     P = s["P"]
     tw, lw, D = P["this_week"], P["last_week"], P["D"]
@@ -209,6 +282,14 @@ def check(result, e, q):
     for c in e["not_contains"]:
         if c.lower() in low:
             fails.append(f"contains forbidden '{c}'")
+    allowed = e.get("cov_pairs")
+    if allowed is not None:
+        stated = {(int(m.replace(",", "")), int(x.replace(",", ""))) for m, x in COV_PAIR_RE.findall(ans)}
+        wrong = sorted(stated - allowed)
+        if wrong and not allowed:
+            fails.append(f"refusal states coverage {wrong}")
+        elif wrong:
+            fails.append(f"coverage of the wrong scope {wrong}")
     if e.get("no_pcts") and shown:
         fails.append(f"refusal shows numbers {shown}")
     if e.get("forbid_pct") is not None and any(abs(x - e["forbid_pct"] * 100) <= 0.051 for x in shown):
@@ -261,6 +342,7 @@ def run(db, mode, settings_llm, questions, delay, verbose, out_path, transport=N
         if q.get("params"):
             q = {**q, "params": {k: fill(v, s) for k, v in q["params"].items()}}
         e = expect(q["expect"], conn, s, q)
+        e["cov_pairs"] = allowed_cov_pairs(conn, q["expect"], s, q)
         if mode == "llm" and i:
             time.sleep(delay)
         attempt, r = 0, None
