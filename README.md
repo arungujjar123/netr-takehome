@@ -83,13 +83,20 @@ A missing value reads "not measured" or "no value", never 0, and every number sh
 - **Coverage is enforced in code.** If the model leaves out the coverage statement, it is appended from the data (D-32, D-44).
 - **Evals: 30 questions**, including the brief's example and trick cases (unknown city, brand or keyword in lowercase and UPPERCASE, a date after the range, "combined visibility", the aliased store, a partially measured day, "since when did <brand> take our slots", prompt injection). Expected values come from independent SQL in the eval, and the subjects are found at run time (D-25).
   - **[measured] Deterministic mode:** 30/30 on the real crawl and on the test fixture (`29a583d`, rerun by the coordinator).
-  - **Live LLM mode** (Gemini `gemini-3.5-flash-lite`, 2026-12-05; run by the frontend session with the account holder's key, so not reproducible without a key; **reported, not rerun by the coordinator or reviewer**):
-    - **18/28** on the first run. The failures led to the D-44 fixes.
-    - **22/28** honest at `b21cc0c`. The eval then said 26/28, but it later turned out to be too loose. Re-scoring the saved answers with the tightened scope check (D-45) gives 22/28.
+  - **Live LLM mode on the final code: 27/30** (Gemini `gemini-3.5-flash-lite`, `29a583d`, 2026-12-05). All 30 questions were answered, with no rate-limit skips. Raw line: `pass rate: 27/30 = 0.9 (skipped 0); LLM answers kept 28, rejected by the verifier 2`. Per-question results: `part2/askbox/evals/results/eval_report_llm.json`. Run by the frontend session with the account holder's key, so it can't be reproduced without a key; the coordinator checked the committed results file, not the live calls.
+    - **3 failures:**
+      - *gainer_city:* a real model error. In a Bengaluru answer Gemini quoted the all-city coverage "924 of 924"; the code then also appended the correct "504 of 504", so both appear.
+      - *store_lost_most:* the right store, named as "Whitefield" rather than "S04", with no drop figure. The eval requires the ID.
+      - *out_of_stock:* the right product, stores and date, named by store name rather than ID. The eval requires "S04" and "S05".
+    - **2 false rejections by our verifier** (*trick_alias*, *trick_partial_cell*): Gemini's numbers were correct, but the verifier misbound them (see Limitations). The deterministic answer was shown instead, which is correct, so the eval counts both as passes.
+  - **History, all measured before the stricter verifier (`29a583d`):**
+    - **18/28** on the first run (`b2c8361`). The failures led to the D-44 fixes.
+    - **22/28** honest at `b21cc0c`. The eval of the time said 26/28; re-scoring the saved answers with the tightened scope check (D-45) gives 22/28.
     - **5/5** on the five questions broken by our own coverage bug, after the fix (`ab6eae7`).
-    - **There is no LLM-mode run on the final code** (`29a583d`). Its stricter verifier changes how Gemini's answers are judged, so all LLM numbers above predate it.
 - **Limitations:**
   - A number in a sentence that names no metric and states no direction is still only checked against the set of numbers in that turn's tool results.
+  - The verifier binds a number to the nearest metric name *before* it. So "…with 100.0% presence" (name after the number) and "in_stock_rate" written with an underscore are falsely rejected. This fails safe: the deterministic answer is shown instead, correct but less natural. Seen twice in the final run.
+  - The coverage tool has no city filter, so a model asking it for coverage gets all-city figures (the gainer_city failure).
   - The eval SQL and the operations were written by the same session (D-39). The independent reviewer recomputed shares, weighting, alias exclusion, coverage, the headline and stock alerts with its own SQL, and they matched exactly (`docs/REVIEW_REPORT.md` §6.9).
 - **Providers:** one adapter module over stdlib `urllib`, for Gemini, Anthropic and OpenAI (D-30). **Only Gemini was tested live.** Anthropic and OpenAI are tested against mocked API responses only. Only the question, tool definitions and tool results are sent to a provider. Keys are never logged, and no Part 1 data is ever sent.
 
