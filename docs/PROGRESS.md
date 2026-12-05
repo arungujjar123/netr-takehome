@@ -147,3 +147,9 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 ### 2026-12-05 · netr-review (relayed) · P0 interim: submission artifacts missing
 - At `cfcff0e`: (1) no README.md on any branch; (2) no collected Part 1 CSV, only the labelled HAR demo (protein bar + "panner", from your browser capture; the collector's KEYWORDS correctly has "paneer"); (3) no METHODOLOGY.md, and no raw responses can ship because `raw/` is gitignored; (4) no chat logs; (5) `137cbae` not in integration; (6) part1_zepto/ENDPOINTS.md §6 still says live collection is blocked. Verdict: DO NOT SHIP until 1–4 are fixed. Accepted; 1, 2, 4 were planned work not yet started (COORD-06/07, A-02..A-05); 3 and 6 are new findings.
 - Response: README.md drafted (COORD-03/06) from the readme drafts and DECISIONS, with Part 1, chat logs and review findings marked [PENDING]. Every README command checked to exist (`--help`), and the ask-box CLI ran in deterministic mode on the real DB. Raw samples: Part 1 to ship a few redacted responses under `part1_zepto/samples/` (not `raw/`), with cookies, tokens and phone numbers removed. Owner: netr-zepto, after collection.
+
+### 2026-12-05 · coordinator · HAR/screenshot cleanup verified
+- You moved the HARs and Zepto screenshots to C:\zepto-captures (subfolders from-netr-part1, from-netr-takehome). The coordinator listed folder names only and didn't open the files.
+- `git status --short --ignored` plus a filesystem search for `*.har` and `*_protein_bar.png` in all 5 worktrees (netr-takehome, netr-part1, netr-part2-data, netr-part2-ui, netr-review): **none remain**.
+- Git history across all refs: no `.har`, `*_protein_bar.png` or `.env` was ever committed. The only tracked PNGs are the deliverables `part2/dashboard/screenshots/dashboard_{fixture,real}.png`.
+- Part 1: you gave netr-zepto the go for the full collection directly. The coordinator will not send another go. Frontend restarting for the approved 5-question rerun.
