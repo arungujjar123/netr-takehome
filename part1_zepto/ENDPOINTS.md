@@ -117,11 +117,11 @@ the store headers above, `x-widget-id`, and on search `x-without-bearer: true`.
 **`request-signature`** (64 hex) and **`x-timezone`** (64 hex; despite the name it is not a timezone).
 Both look like a client-computed request signature (R-01).
 
-## 6. Live check: blocked by AWS WAF (2026-12-05)
+## 6. Live access: WAF on cookieless calls, then collection with the operator's session
 
-`part1_zepto/discovery/waf_probe.py` sends a single `get_page` request with plain `urllib`
-(browser-like headers, fresh random device id, **no** cookies, tokens or signature copied from
-the HAR). Result, reproduced twice (`autocomplete` and `get_page`, 2 requests in total):
+**Cookieless client: blocked.** `part1_zepto/discovery/waf_probe.py` sends plain `urllib` requests
+(browser-like headers, fresh random device id, **no** cookies, tokens or signature). Both probes
+(`autocomplete`, `get_page`; 2 requests on 2026-12-05) got:
 
 ```
 HTTP 202, body 0 bytes, content-type text/html
@@ -129,11 +129,17 @@ x-amzn-waf-action: challenge
 Server: CloudFront ; X-Cache: Error from cloudfront
 ```
 
-That is an AWS WAF Bot Control **JS challenge**. It is issued before auth, signing or location
-are evaluated. A browser-less client can only pass it by (a) solving the challenge outside a
-browser (bypassing a bot check, which our rules forbid), (b) reusing the `aws-waf-token` from a real
-browser session (browser-derived data; needs a decision), or (c) running a real browser (the
-brief forbids it for collection). Even past the WAF, the per-request `request-signature` /
-`x-timezone` may be enforced. That can't be tested without crossing the WAF first.
+That is an AWS WAF Bot Control **JS challenge**, issued before auth, signing or location are evaluated.
 
-**Status: endpoints identified; live collection BLOCKED pending a coordinator decision (R-01).**
+**Live collection: done with the operator's own logged-in session (D-43).** The operator copied their
+own Chrome session (the `cookie` header incl. `aws-waf-token`, plus `device_id`, `session_id`, CSRF headers
+and user-agent) into the gitignored `part1_zepto/.env`. With it, `client.py` / `collect.py` called the
+endpoints above directly:
+- smoke test: 2 requests, both HTTP 200;
+- full run 2026-12-05 13:55–14:08 IST: 312 requests, all HTTP 200, 30/30 cells.
+
+We did **not** solve the WAF challenge in code, and did **not** compute, reverse-engineer or replay
+`request-signature` / `x-timezone`. They were never sent, and Zepto accepted all 314 session calls without them.
+Request table, resolved stores, coverage and checks: [RUN_LOG.md](RUN_LOG.md).
+
+**Status: endpoints identified; live collection complete (session bootstrapped from the operator's browser).**

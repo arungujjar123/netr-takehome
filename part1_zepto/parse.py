@@ -11,8 +11,9 @@ Writes:
 Field choices (see ENDPOINTS.md section 4):
   position         1-based display order across all pages of one (locality, keyword):
                    pages in order, then layout widgets in order, counting only items that
-                   carry a productResponse. A product variant shown again later keeps only
-                   its first position (the repeat is reported, not emitted).
+                   carry a productResponse. Every listed slot is one row: a variant shown
+                   twice (typically an ad slot and its organic slot) gets two rows and two
+                   positions; `sponsored` tells them apart (decision 2026-12-05).
   price            discountedSellingPrice in rupees (API gives paise)
   sponsored        "yes" if productResponse.meta.tags[].type == "SPONSORED"
   in stock         "no" if productResponse.outOfStock is true
@@ -76,9 +77,7 @@ def rows_for_cell(pages: list[dict], locality_name: str, keyword: str) -> tuple[
     for pg in sorted(pages, key=lambda p: p["page"]):
         for it in extract_items(pg["response"]):
             key = it["variant_id"] or (it["name"], it["packsize"], it["store_id"])
-            if key in seen:
-                repeats += 1
-                continue
+            repeats += key in seen  # counted for reporting only; the slot is still emitted
             seen.add(key)
             rows.append({
                 "locality": locality_name,
@@ -96,7 +95,7 @@ def rows_for_cell(pages: list[dict], locality_name: str, keyword: str) -> tuple[
                 "_raw_index": it["raw_index"],
                 "_page": pg["page"],
             })
-    return rows, {"pages": len(pages), "rows": len(rows), "repeats_dropped": repeats}
+    return rows, {"pages": len(pages), "rows": len(rows), "repeat_slots": repeats}
 
 
 def load_raw_cells(raw_dir: Path = cfg.RAW_DIR) -> dict:
@@ -145,7 +144,7 @@ def main(argv=None) -> int:
         for kw in cfg.KEYWORDS:
             pages = cells.get((slug, kw), [])
             rows, st = rows_for_cell(pages, cfg.LOCALITY_NAMES[slug], kw)
-            print(f"{slug:12s} {kw:15s} pages={st['pages']:2d} rows={st['rows']:4d} repeats_dropped={st['repeats_dropped']}")
+            print(f"{slug:12s} {kw:15s} pages={st['pages']:2d} rows={st['rows']:4d} repeat_slots={st['repeat_slots']}")
             all_rows += rows
     out = cfg.OUTPUT_DIR
     write_csv(out / "zepto_search_results.csv", all_rows)

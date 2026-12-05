@@ -130,13 +130,17 @@ class ClientTests(unittest.TestCase):
 class ParseTests(unittest.TestCase):
     def test_rows_positions_fields_and_repeats(self):
         p0 = page([item("A", "Amul", sponsored=True), item("B", "Other", oos=True, qty=None)])
-        p1 = page([item("A", "Amul", sponsored=True), item("C", "Amul", price=12345, store="S2")], end=True)
+        # the same variant shown again organically on the next page (ad slot -> organic slot)
+        p1 = page([item("A", "Amul", sponsored=False), item("C", "Amul", price=12345, store="S2")], end=True)
         pages = [{"page": 1, "crawled_at": "t1", "raw_file": "f1", "response": p1},
                  {"page": 0, "crawled_at": "t0", "raw_file": "f0", "response": p0}]
         rows, st = parse.rows_for_cell(pages, "Loc", "chips")
-        self.assertEqual([r["position"] for r in rows], [1, 2, 3])
-        self.assertEqual(st["repeats_dropped"], 1)
-        a, b, c = rows
+        # every listed slot is a row (decision 2026-12-05)
+        self.assertEqual([r["position"] for r in rows], [1, 2, 3, 4])
+        self.assertEqual(st["repeat_slots"], 1)
+        a, b, a2, c = rows
+        self.assertEqual((a["product"], a["sponsored"]), (a2["product"], "yes"))
+        self.assertEqual((a2["sponsored"], a2["_raw_file"], a2["_raw_index"]), ("no", "f1", 0))
         self.assertEqual((a["sponsored"], a["price"], a["in stock"], a["units available"]), ("yes", "76.00", "yes", "3"))
         self.assertEqual((b["in stock"], b["units available"]), ("no", ""))
         self.assertEqual((c["price"], c["store_id"], c["_raw_file"], c["_raw_index"]), ("123.45", "S2", "f1", 1))
