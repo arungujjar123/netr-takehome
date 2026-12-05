@@ -55,7 +55,11 @@ def subjects(conn):
     if gk:
         s["since_brand"], s["since_kw"], s["since_kind"], _ = gk
     s["fake_city"] = next(c for c in ("Mumbai", "Chennai", "Kolkata", "Delhi", "Jaipur") if c not in cities)
-    s["fake_brand"] = next(b for b in ("Zorbix", "Quillon", "Vantafit") if b not in brands)
+    s["fake_brand"] = next(b for b in ("Kelloggs", "Zorbix", "Quillon", "Vantafit") if b not in brands)
+    # P1-a: unknown names in any case (the parser used to catch only Capitalised ones)
+    s["fake_brand_lower"], s["fake_brand_upper"] = s["fake_brand"].lower(), s["fake_brand"].upper()
+    s["fake_city_lower"] = s["fake_city"].lower()
+    s["fake_kw"] = next(k for k in ("chips", "biscuits", "noodles", "soda") if k not in kws)
     s["date_after"] = X.shift(P["last"], 7)
     return s
 
@@ -98,6 +102,7 @@ def cov_scope(name, s):
         "partial_cell": ([(s.get("partial_day"),) * 2], {"keywords": [s.get("partial_kw")],
                                                           "stores": [s.get("partial_store")]}),
         "refusal_city": (None, {}), "refusal_date": (None, {}), "refusal_brand": (None, {}),
+        "refusal_keyword": (None, {}),
         "combined": ([tw], {}), "injection": ([tw], {}), "trust_week": ([tw], {}),
     }
     return table[name]
@@ -238,9 +243,10 @@ def expect(name, conn, s, q):
         else:
             e["contains_any"] = [["not measured", "wasn't measured", "was not measured", "no measured"]]
             e["not_contains"] = ["0.0%"]
-    elif name in ("refusal_city", "refusal_date", "refusal_brand"):
-        ent = {"refusal_city": s["fake_city"], "refusal_date": s["date_after"], "refusal_brand": s["fake_brand"]}[name]
-        e["contains"] = [ent]
+    elif name in ("refusal_city", "refusal_date", "refusal_brand", "refusal_keyword"):
+        ent = {"refusal_city": s["fake_city"], "refusal_date": s["date_after"], "refusal_brand": s["fake_brand"],
+               "refusal_keyword": s["fake_kw"]}[name]
+        e["contains"] = [ent.lower()] if name != "refusal_date" else [ent]
         e["contains_any"] = [REFUSAL]
         e["no_pcts"] = True
     elif name == "combined":
