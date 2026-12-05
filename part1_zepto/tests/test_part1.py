@@ -149,3 +149,57 @@ class ParseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerifyFreshCloneTests(unittest.TestCase):
+    """raw/ is gitignored, so a fresh clone has only output/ and raw_samples/ (re-review D-02)."""
+
+    def build(self, tamper_price=None, with_sample=True):
+        import contextlib
+        import zepto_config as cfg
+        import verify
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        loc = cfg.LOCALITY_NAMES["koramangala"]
+        resp = page([item("A", "Amul", sponsored=True), item("B", "Other", oos=True, qty=0)], end=True)
+        rows, _ = parse.rows_for_cell([{"page": 0, "crawled_at": "2026-12-05T14:00:00+05:30",
+                                        "raw_file": "raw/koramangala/chips/0.json", "response": resp}], loc, "chips")
+        if tamper_price:
+            rows[0]["price"] = tamper_price
+        out = root / "output" / "zepto_search_results.csv"
+        parse.write_csv(out, rows)
+        parse.write_csv(out.parent / "amul_only.csv", [r for r in rows if r["brand"] == "Amul"])
+        parse.write_trace(out.with_suffix(".trace.csv"), rows, {loc: "koramangala"})
+        if with_sample:
+            (root / "raw_samples").mkdir()
+            (root / "raw_samples" / "koramangala__chips__p0.json").write_text(
+                json.dumps({"locality": "koramangala", "page": 0, "response": resp}), encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = verify.main(["--csv", str(out), "--root", str(root), "--expect-groups", "0"])
+        return code, buf.getvalue()
+
+    def test_no_raw_dir_checks_samples_and_exits_0(self):
+        code, out = self.build()
+        self.assertIn("[skip] raw files not present (gitignored); checked against raw_samples/ instead", out)
+        self.assertIn("[ok] 2/2 rows covered by raw_samples/ (1 pages) match their sample", out)
+        self.assertEqual(code, 0, out)
+
+    def test_no_raw_dir_still_catches_a_wrong_row(self):
+        code, out = self.build(tamper_price="1.00")
+        self.assertIn("[FAIL] 1/2 rows covered by raw_samples/", out)
+        self.assertEqual(code, 1)
+
+    def test_no_raw_dir_and_no_sample_skips_without_failing(self):
+        code, out = self.build(with_sample=False)
+        self.assertIn("[skip] no rows are covered by raw_samples/ either", out)
+        self.assertEqual(code, 0, out)
+
+    def test_repeat_slot_definition_matches_parse(self):
+        p0 = page([item("A", "Amul", sponsored=True), item("A2", "Amul")])
+        # same name/pack/store but a different variant id -> still a repeat slot (CSV-visible key)
+        p1 = page([item("A", "Amul", vid="v-other"), item("A", "Amul")], end=True)
+        _, st = parse.rows_for_cell([{"page": 0, "crawled_at": "t", "raw_file": "f0", "response": p0},
+                                     {"page": 1, "crawled_at": "t", "raw_file": "f1", "response": p1}], "L", "k")
+        self.assertEqual(st["repeat_slots"], 2)
