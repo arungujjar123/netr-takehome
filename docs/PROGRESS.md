@@ -131,3 +131,9 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - Tests at `4bdcb4c` (no keys): root `Ran 153 tests in 159.869s` / `OK (skipped=1)`; `part1_zepto/tests` `Ran 6 tests in 0.025s` / `OK`; evals on the verified real DB `pass rate: 28/28 = 1.0 (skipped 0)`.
 - **main left as is** (incomplete: no backend). At release, `integration` → `main` by a normal merge, with your OK. Rule from you: no PR merges into main without your OK.
 - Also: `.gitignore` now ignores `part1_zepto/*.png` (your 3 Zepto app screenshots in the main checkout were showing as untracked and could hold personal details). The coordinator's own mistake fixed here: two Windows paths in this file had `\n` turned into line breaks by a Python string; corrected.
+
+### 2026-12-05 · you → coordinator · approvals
+- D-43 confirmed directly: your own logged-in session only, no WAF bypass, no request-signature reverse-engineering.
+- Approved: one targeted live Gemini rerun of the 5 questions affected by D-45, with a delay between calls; relayed to frontend. The result will be recorded as measured.
+- You are filling in part1_zepto/.env in netr-zepto's folder, and moving the HARs and screenshots from C:\netr-takehome\part1_zepto to C:\zepto-captures yourself.
+- Reviewer netr-review being started by you on a detached worktree of origin/integration (`6dab47c`), with the R-25 `--rps 20` item added.
