@@ -1,0 +1,951 @@
+{
+ "locality": "whitefield",
+ "keyword": "paneer",
+ "page": 3,
+ "crawled_at": "2026-12-05T14:04:19+05:30",
+ "saved_at": "2026-12-05T14:04:20+05:30",
+ "request": {
+  "method": "POST",
+  "url": "https://bff-gateway.zepto.com/user-search-service/api/v3/search",
+  "body": {
+   "query": "paneer",
+   "pageNumber": 3,
+   "intentId": "dc9ccee0-85b3-4be0-bdcf-0b9b9464c93b",
+   "mode": "AUTOSUGGEST",
+   "userSessionId": "<redacted>"
+  },
+  "attempts": 1
+ },
+ "store": {
+  "primary_store_id": "1a2ba310-07de-4a70-946c-b54f2a487646",
+  "store_ids": [
+   "1a2ba310-07de-4a70-946c-b54f2a487646",
+   "0059ff6a-7eb0-477a-a7f5-69256f2c444b"
+  ]
+ },
+ "returned_term": "paneer",
+ "term_matches": true,
+ "response": {
+  "layout": [
+   {
+    "widgetId": "PRODUCT_GRID",
+    "widgetName": "SEARCHED_PRODUCTS_80",
+    "data": {
+     "fetchMode": "local",
+     "resolver": {
+      "useLocal": false,
+      "type": "product_grid",
+      "data": {
+       "items": [
+        {
+         "productResponse": {
+          "recommendationId": "",
+          "objectId": "fc858303-9ef9-468d-b00c-4a0322751e26",
+          "id": "fc858303-9ef9-468d-b00c-4a0322751e26",
+          "storeId": "1a2ba310-07de-4a70-946c-b54f2a487646",
+          "product": {
+           "brand": "Amul",
+           "brandId": "b27a7a24-66c5-495d-9fc0-ee6459536bb9",
+           "countryOfOrigin": null,
+           "description": [
+            "Amul Khoa Plain 24 X Tray 200 gms Combo"
+           ],
+           "discountApplicable": true,
+           "howToUse": null,
+           "id": "0076f28f-1a33-4eb3-a0a3-488fab42e91a",
+           "imported": true,
+           "ingredients": null,
+           "l3CategoryIds": [
+            "9183b1e8-2b88-4b9a-96ab-092fbbc4af48"
+           ],
+           "manufacturerAddress": null,
+           "manufacturerName": null,
+           "minimumRequiredAge": 0,
+           "name": "Amul Khoa Plain",
+           "pharmaceuticalInfo": {
+            "isLicensed": false,
+            "composition": "",
+            "allergy": "",
+            "usage": "",
+            "disclaimer": ""
+           },
+           "prioritisedSearchKeywords": null,
+           "searchKeywords": null,
+           "primarySubcategory": "1806412f-190a-46b1-be42-4237a4146eb1",
+           "productType": "BUNDLE"
+          },
+          "productVariant": {
+           "formattedPacksize": "200 g X 2",
+           "fssaiLicense": "",
+           "id": "c31c8f36-dc34-4095-8e50-7e27f034ccd0",
+           "images": [
+            {
+             "height": 1500,
+             "hidePadding": true,
+             "id": "5eacd13d-339c-4631-9243-559946450a79",
+             "lottiePath": null,
+             "mediaType": "IMAGE",
+             "name": "d2382fc4-d148-4019-be5f-1f89764aaa77.jpg",
+             "path": "cms/product_variant/d2382fc4-d148-4019-be5f-1f89764aaa77.jpg",
+             "videoPath": null,
+             "width": 1500,
+             "sizeInBytes": 0,
+             "metaData": {
+              "aspectRatio": null,
+              "resizeMode": "contain"
+             }
+            }
+           ],
+           "maxAllowedQuantity": 1000,
+           "meta": {
+            "query_matching_bucket": "",
+            "searchFeedBucket": null,
+            "isSemantic": false,
+            "vip_deal_product_tile_state": 0,
+            "is_vip_deal_product": false,
+            "ads_deboosting_old_position": 0,
+            "ads_deboosting_new_position": 0,
+            "ads_flywheel_old_position": 0,
+            "ads_flywheel_new_position": 0,
+            "is_fly_wheel_ad": false,
+            "source_tag": ""
+           },
+           "mrp": 19000,
+           "packagingType": null,
+           "packsize": 400,
+           "pharmaceuticalInfo": null,
+           "quantity": 2,
+           "shelfLifeInHours": "0",
+           "showOnlyInBundles": false,
+           "storageInstructions": null,
+           "unitOfMeasure": "GRAM",
+           "unlisted": false,
+           "weightInGms": 400,
+           "productId": "0076f28f-1a33-4eb3-a0a3-488fab42e91a",
+           "isActive": true,
+           "priceSegmentType": "",
+           "widthInMm": 400,
+           "cuisineType": "",
+           "productTheme": "",
+           "l4Attributes": {
+            "drugType": null,
+            "prescriptionRequired": null
+           }
+          },
+          "discountedSellingPrice": 18800,
+          "discountPercent": 1,
+          "discountAmount": 200,
+          "storeProductDiscountId": "",
+          "availableQuantity": 2,
+          "quantity": 2,
+          "allocatedQuantity": 0,
+          "stockoutThresholdQuantity": 0,
+          "outOfStock": false,
+          "mrp": 19000,
+          "productType": "BUNDLE",
+          "priority": 0,
+          "cached": false,
+          "isNewProduct": false,
+          "sellingPrice": 18800,
+          "isActive": true,
+          "isBestOffer": false,
+          "isPrimary": true,
+          "rollUpIds": null,
+          "meta": {
+           "tags": [
+            {
+             "type": ""
+            }
+           ],
+           "tagsV2": {
+            "P0": {
+             "attachment": {
+              "height": 36,
+              "hidePadding": false,
+              "id": "7f9897d0-a247-4079-af59-da82a6ae7592",
+              "lottiePath": "",
+              "mediaType": "IMAGE",
+              "name": "P0 - Discount.png",
+              "path": "inventory/product/a61dd64f-be76-4ef6-8df8-802e086ecf56-P0_-_Discount.png",
+              "videoPath": "",
+              "width": 88,
+              "sizeInBytes": 0,
+              "metaData": null
+             },
+             "id": "479ac2d1-b3e0-494c-bda4-300d124c4b88",
+             "pdpAttachment": {
+              "height": 36,
+              "hidePadding": false,
+              "id": "7f9897d0-a247-4079-af59-da82a6ae7592",
+              "lottiePath": "",
+              "mediaType": "IMAGE",
+              "name": "P0 - Discount.png",
+              "path": "inventory/product/a61dd64f-be76-4ef6-8df8-802e086ecf56-P0_-_Discount.png",
+              "videoPath": "",
+              "width": 88,
+              "sizeInBytes": 0,
+              "metaData": null
+             },
+             "position": "P0",
+             "tagName": "Product Discount",
+             "tagText": "",
+             "tagType": "DISCOUNT"
+            }
+           },
+           "related_product_bucket": "default",
+           "query_matching_bucket": "Other",
+           "debug_platform_query_matching_bucket": "Other",
+           "searchFeedBucket": null,
+           "isSemantic": false,
+           "vip_deal_product_tile_state": 0,
+           "is_vip_deal_product": false,
+           "ads_deboosting_old_position": 0,
+           "ads_deboosting_new_position": 0,
+           "ads_flywheel_old_position": 0,
+           "ads_flywheel_new_position": 0,
+           "is_fly_wheel_ad": false,
+           "atlasScore": 401,
+           "source_tag": ""
+          },
+          "pricingCampaigns": null,
+          "primaryCategoryName": "Dairy, Bread & Eggs",
+          "primaryCategoryId": "4b938e02-7bde-4479-bc0a-2b54cb6bd5f5",
+          "zeptoPassPrice": 0,
+          "zeptoPassPriceDiscountPercent": 0,
+          "zeptoPassPricingCampaigns": [],
+          "zeptoPassPriceDiscountPercentDifference": 0,
+          "uclId": "",
+          "valueBasedDiscount": {
+           "passDiscountTier": null,
+           "nonPassDiscountTier": "TIER_2",
+           "passTotalDiscount": null,
+           "nonPassTotalDiscount": 200
+          },
+          "l3CategoriesDetail": [
+           {
+            "id": "9183b1e8-2b88-4b9a-96ab-092fbbc4af48",
+            "name": "Bundle"
+           }
+          ],
+          "itemVariant": null,
+          "properties": null,
+          "rankingParams": {
+           "l30RPI": 0,
+           "l30ORD": 0
+          },
+          "searchFeedBucket": "",
+          "searchFeedOrder": 0,
+          "superSaverSellingPrice": 18800,
+          "productCardTags": {},
+          "zeptoPassPricePerUom": null,
+          "showSuperSaverPrice": false,
+          "categories": null,
+          "subCategories": null,
+          "brands": null,
+          "showDailyBogoStrip": null,
+          "isWishlistEnabled": true,
+          "addOnInfo": null,
+          "action": null,
+          "itemisationStockInfo": null,
+          "bottomsheetType": "v1",
+          "isCafe": false,
+          "pricingData": {
+           "pricingEntityPrices": [
+            {
+             "pricingEntity": "SUPER_SAVER",
+             "discountedSellingPrice": 18800
+            },
+            {
+             "pricingEntity": "ULTRA_SAVER",
+             "discountedSellingPrice": 18800
+            }
+           ]
+          },
+          "atcActions": null,
+          "greyStripEnabled": false,
+          "eventInfo": {
+           "availableQuantityJson": {
+            "0059ff6a-7eb0-477a-a7f5-69256f2c444b": {
+             "availableQuantity": 0,
+             "type": "SECONDARY_STORE"
+            },
+            "1a2ba310-07de-4a70-946c-b54f2a487646": {
+             "availableQuantity": 2,
+             "type": "PRIMARY_STORE"
+            },
+            "7ac7499f-8534-47d9-80c2-a81eaa19fb60": {
+             "availableQuantity": 0,
+             "type": "TERTIARY_STORE"
+            },
+            "93891814-819c-4e05-95a9-48ba1696f039": {
+             "availableQuantity": 0,
+             "type": "TERTIARY_STORE"
+            }
+           }
+          },
+          "colour": "",
+          "material_type": "",
+          "design_type": "",
+          "size": "",
+          "capacity": "",
+          "bundleItems": [
+           {
+            "id": "5b4d39e9-beb6-4801-9544-5e70404609e7",
+            "bundleId": "d329d118-12f7-45b4-ba09-68c6f218156a",
+            "storeProductId": "5b4d39e9-beb6-4801-9544-5e70404609e7",
+            "name": "Amul Khoa",
+            "image": null,
+            "mrp": 9500,
+            "sellingPrice": 9400,
+            "quantity": 2,
+            "packsize": 200,
+            "weightInGms": 200,
+            "unitOfMeasure": "GRAM",
+            "formattedPacksize": "1 pack (200 g)",
+            "bundleItemQuantity": 2,
+            "productVariantId": "fd52902f-a759-4d57-9f0d-3e030ccb9c9b",
+            "maxAllowedQuantity": 1000
+           }
+          ],
+          "rollUpVariantsDetails": null,
+          "brandDeliveryOfferDetails": null,
+          "primarySubcategoryName": "",
+          "consumerL3CategoryNames": null,
+          "primarySubcategoryId": "1806412f-190a-46b1-be42-4237a4146eb1",
+          "l4Attributes": null,
+          "price": {
+           "percentageDifference": 0,
+           "mrp": 0,
+           "sp": 0
+          },
+          "cachedReRankingParams": {
+           "AtlasRecallRank": 0,
+           "Rank25Variant": 0,
+           "ATCPI": 0,
+           "IsOrganicBucket": false,
+           "OrganicScore": 0
+          },
+          "promos": null,
+          "greyStripOverridden": false
+         },
+         "info": {
+          "availableOnAndroid": true,
+          "availableOnIos": true,
+          "availableOnWeb": true,
+          "index": 91
+         },
+         "position": 80,
+         "index": 0
+        }
+       ],
+       "title": null,
+       "queryId": null,
+       "tabIdStoreProductMap": {},
+       "subTitle": null,
+       "appliedTitle": null
+      }
+     },
+     "endOfList": false
+    },
+    "productGridViewMeta": {
+     "productCardVariant": "V3_SMALL_ABS_DISCOUNT",
+     "productCardVariantV2": "BASIC__S",
+     "numberOfColumns": 3,
+     "border": {
+      "width": 1,
+      "backgroundColor": "#F3F8FF"
+     },
+     "addButtonVariant": "variant_3",
+     "padding": [
+      12,
+      12,
+      4,
+      12
+     ],
+     "columnGap": 6,
+     "tagsScaleFactor": {
+      "P1": 0.83
+     },
+     "background": {}
+    },
+    "actions": null,
+    "analyticsMeta": {
+     "meta": {}
+    },
+    "widgetType": ""
+   },
+   {
+    "widgetId": "HOME_FOOTER",
+    "widgetName": "SEARCH_FOOTER",
+    "data": {
+     "resolver": {
+      "useLocal": false,
+      "type": "",
+      "data": {
+       "items": null,
+       "title": null,
+       "queryId": null,
+       "tabIdStoreProductMap": {},
+       "subTitle": null,
+       "appliedTitle": null
+      }
+     },
+     "endOfList": false
+    },
+    "actions": null,
+    "analyticsMeta": {
+     "meta": {}
+    },
+    "widgetType": ""
+   }
+  ],
+  "footer": {
+   "widget": {
+    "widgetId": "",
+    "widgetName": "",
+    "data": {
+     "resolver": {
+      "useLocal": false,
+      "type": "",
+      "data": {
+       "items": null,
+       "title": null,
+       "queryId": null,
+       "tabIdStoreProductMap": {},
+       "subTitle": null,
+       "appliedTitle": null
+      }
+     },
+     "endOfList": false
+    },
+    "actions": null,
+    "analyticsMeta": {
+     "meta": {}
+    },
+    "widgetType": ""
+   }
+  },
+  "header": null,
+  "selectedTabId": 0,
+  "algoliaQueryID": "paneer",
+  "showCigaretteBanner": false,
+  "pageProductCount": 1,
+  "totalProductCount": 119,
+  "currentPage": 3,
+  "hasReachedEnd": true,
+  "userSessionId": "<redacted>",
+  "algoliaTimeOut": false,
+  "algoliaTypoTolerance": false,
+  "filters": {
+   "activeFilters": {
+    "brands": null,
+    "l3Categories": null
+   },
+   "allFilters": {
+    "brands": null,
+    "l3Categories": null
+   },
+   "topBrands": null
+  },
+  "showTobaccoConsentPopup": false,
+  "meta": {
+   "related_products_enabled": true,
+   "related_products_search_term_default": "paneer",
+   "related_products_search_term_subcategory": "Paneer & Cream",
+   "total_organic_products": 109,
+   "oos_organic_products": 14,
+   "instock_organic_products": 95,
+   "total_related_products": 0,
+   "oos_related_products": 0,
+   "instock_related_products": 0,
+   "total_results": 109,
+   "total_oos_results": 14,
+   "total_instock_results": 95,
+   "duplicate_related_products_count": 98,
+   "related_products_reason": "RelatedProductAllSubcategoryDuplicate",
+   "qcl_meta": {
+    "qcl_correction_not_done_reason": "OstMatchedWithPstV2",
+    "qcl_correction_done_v3": false,
+    "is_real_time_qcl_done": false,
+    "real_time_qcl_not_done_reason": "rt_qcl_not_tail_segment",
+    "is_normalized": false,
+    "final_search_term": "paneer"
+   },
+   "search_source": "Search-Platform",
+   "inhouse_search_done": true,
+   "plp_primary_category_name_from_recall": "Dairy, Bread & Eggs",
+   "plp_primary_category_mapping": "",
+   "plp_subcat_listing_logic": "",
+   "plp_experience_shown": false,
+   "plp_experience_not_shown_reason": "PlpExperimentNotEnabled",
+   "relevance_v2": {
+    "relevance_L1": [
+     {
+      "id": "4b938e02-7bde-4479-bc0a-2b54cb6bd5f5",
+      "name": "Dairy, Bread & Eggs",
+      "score": 0,
+      "presentInNonOpsRelevance": true
+     }
+    ],
+    "relevance_L2": [
+     {
+      "id": "1806412f-190a-46b1-be42-4237a4146eb1",
+      "name": "Paneer & Cream",
+      "score": 0,
+      "presentInNonOpsRelevance": true
+     },
+     {
+      "id": "22964a2b-0439-4236-9950-0d71b532b243",
+      "name": "Milk",
+      "score": 0.0001,
+      "operationType": "ADD"
+     }
+    ],
+    "relevance_L3": [
+     {
+      "id": "49a0115c-7a44-4f12-98bb-9bf2c3998edf",
+      "name": "Paneer",
+      "score": 0.132232,
+      "presentInNonOpsRelevance": true
+     }
+    ]
+   },
+   "relevance_L3_count": 1,
+   "relevance_variant_selected": 1,
+   "segmentations": [
+    "HEAD",
+    "TOP_1L"
+   ],
+   "query_intent_done": true,
+   "ds_query_type": "narrow",
+   "ds_basket_building_flag": true,
+   "ds_basket_building_flag_data": "non-basket",
+   "filter_mode": 1,
+   "filter_state": "NO_FILTER_SELECTED",
+   "l3_superspan_results_count": 0,
+   "l3_span_results_count": 50,
+   "l3_partial_results_count": 0,
+   "l3_other_results_count": 59,
+   "l3_oos_superspan_results_count": 0,
+   "l3_oos_span_results_count": 6,
+   "l3_oos_partial_results_count": 0,
+   "l3_oos_other_results_count": 8,
+   "l3_instock_superspan_results_count": 0,
+   "l3_instock_span_results_count": 44,
+   "l3_instock_partial_results_count": 0,
+   "l3_instock_other_results_count": 51,
+   "l3_lexical_instock_superspan_results_count": 0,
+   "l3_lexical_instock_span_results_count": 44,
+   "l3_lexical_instock_partial_results_count": 0,
+   "l3_lexical_instock_other_results_count": 51,
+   "l3_semantic_instock_superspan_results_count": 0,
+   "l3_semantic_instock_span_results_count": 0,
+   "l3_semantic_instock_partial_results_count": 0,
+   "l3_semantic_instock_other_results_count": 0,
+   "oos_products_shown_count": 0,
+   "recommendations_instrumentation_info": {
+    "query_level_sku_recommendations_instrumentation_info": {},
+    "cross_sell_widget_instrumentation_info": {}
+   },
+   "is_scoped_search_enabled": false,
+   "scope_category": "",
+   "scope_subcategory": "",
+   "scoped_search_not_enabled_reason": "",
+   "oos_text_meta": "",
+   "source_search_term": "paneer",
+   "recall_type_detail": {
+    "recall_type": "ORGANIC_RECALL_WITH_NO_TYPO_AND_EXACT_MATCH",
+    "recall_display_title": "Showing results for \"paneer\""
+   },
+   "category_cohort_experiment_instrumentation_info": {
+    "highestConfidenceL1": "Dairy, Bread & Eggs",
+    "highestConfidenceL2": "Paneer & Cream",
+    "cohortRankingNotEnabledReason": "User profile score not found in float format for this user",
+    "categoryBasedRankingEnabled": false,
+    "gender": "others",
+    "remarks": ",Missing relevance properties in cdp response:L1,,Gender Fallback Triggered for the user:missing gender in cdp response",
+    "isAtcDone": true
+   },
+   "meds_with_similar_salts_info": {},
+   "is_liquidation_done": false,
+   "liquidation_not_done_reason": "LiquidationMinProductsCriteriaFailed",
+   "l3_understanding_meta": {},
+   "product_grid_meta_info": {
+    "isProductGridFeatureEnabled": true,
+    "productGridSize": 3,
+    "productGridVariantType": "V3_SMALL_ABS_DISCOUNT",
+    "searchExperienceType": "3_3_discount_abs",
+    "isSfsOverrideEnabled": false
+   },
+   "buy_again_v2_boost_info": {
+    "recommendation_type": "BUY_AGAIN_V2",
+    "max_slot_density": 2
+   },
+   "qrl_rerank_info_v2": {
+    "ranking_segmentation_error_occurred": false,
+    "default_qrl_rerank_done": true,
+    "vector_qrl_rerank_done": true,
+    "qrl_default_rerank_source": "query_reranking_rank10_variant",
+    "qrl_explore_rerank_source": "query_reranking_rank10_variant",
+    "qrl_vector_rerank_source": "semantic_query_reranking_rank1_variant",
+    "qrl_default_reranking_list_product_count": 95,
+    "qrl_explore_search_product_count": 0,
+    "qrl_vector_search_product_count": 0,
+    "feature_store_meta": {
+     "feature_store_enabled": true,
+     "feature_store_found_count": 109
+    },
+    "user_personalization_meta": {
+     "is_user_personalized_ranking_done": false,
+     "total_user_personalized_ranked_product_count": 0,
+     "span_user_personalized_ranked_product_count": 0,
+     "partial_user_personalized_ranked_product_count": 0,
+     "other_user_personalized_ranked_product_count": 0
+    },
+    "qrl_default_product_count": 109,
+    "qrl_default_instock_ranked_product_count": 82
+   },
+   "unserviceable_store_deboosting_not_enabled_reason": "Zero Unserviceable Stores Present",
+   "store_stress_info": {
+    "storeIdUsedStressRanking": "1a2ba310-07de-4a70-946c-b54f2a487646",
+    "storeStressRankingNotEnabledReason": "user not enabled for marketplaceType: SUPER_SAVER",
+    "storeStressRankingEnabled": false,
+    "rankingVariant": null,
+    "storeStressInCache": 0,
+    "storeStressEnum": ""
+   },
+   "pt_and_attributes_meta": {
+    "search_term_contains_attributes": 0,
+    "search_term_number_of_attributes": 0,
+    "search_term_PT": [],
+    "search_term_brand": [],
+    "pt_brand_source": "mongo",
+    "attribute_relevance_version": "v1",
+    "search_term_contains_brand": 0,
+    "search_term_attributes": []
+   },
+   "vip_deals_meta": {
+    "total_vip_deal_atlas_boosted_cnt": 0
+   },
+   "autosuggestion_live_ranker_meta": {
+    "ctr_ranking_done": false,
+    "cvr_ranking_done": false
+   },
+   "autosuggestion_promotion_meta": {
+    "promotion_applied": false
+   },
+   "vip_deals_horizontal_card_widget_instrumentation_info": {
+    "deal_cards_loaded": 0
+   },
+   "special_event_instrumentation_info": {
+    "events": null,
+    "special_events_enabled": false,
+    "special_events_not_enabled_reason": "CompatibleComponentsNotFound"
+   },
+   "a_vector_recall_meta_info": {
+    "rt_vector_eligible_query": false,
+    "a_segmentation_applied": true,
+    "a_source_search_term": "paneer",
+    "a_query_segmentations": [
+     "HEAD",
+     "TOP_1L"
+    ],
+    "a_query_segmentations_count": 2,
+    "top_segment": "HEAD",
+    "source_top_segment": "HEAD"
+   },
+   "explore_exploit_meta_info": {
+    "masterFlagEnabled": true,
+    "exploreExploitNotShownReason": "EXPLORE_V2_NOT_IN_TEST_VARIANT"
+   },
+   "ads_banner_widget_instrumentation_info": {
+    "candidates_processed": 0
+   },
+   "consolidated_banner_widget_instrumentation": {
+    "widgets_added": [],
+    "widgets_rejected": [],
+    "conflicts_resolved": 0
+   },
+   "a_search_service_meta": {
+    "lexicalMeta": {
+     "candidateCnt": 109,
+     "osCacheMeta": {
+      "cacheKey": "oscache:v1:{paneer}:4260e51afadb8f2602d59b9c46eb6fcc",
+      "entryCreatedAtMs": "1796458601215",
+      "entrySoftTtlMs": "1039625",
+      "entryTotalHits": 109,
+      "fallbackEnabled": false,
+      "isNegative": false,
+      "keyVersion": "1",
+      "mode": "serve",
+      "outcome": "stale_served",
+      "paramsHash": "a3b0fa434cb01503ae75f5999d52c147",
+      "queryTerm": "paneer",
+      "reqKeyHash": "df80b9a6f0fe876a5d782bb69fbeada5",
+      "servedHash": "oscache:v1:{paneer}:4260e51afadb8f2602d59b9c46eb6fcc",
+      "strategy": "store"
+     },
+     "resultCnt": 109
+    },
+    "semanticMeta": {
+     "candidateCnt": 64,
+     "resultCnt": 35,
+     "type": "OVS"
+    },
+    "FlowName": "REFACTORED"
+   },
+   "search_service_meta": {
+    "lexicalMeta": {
+     "osCacheMeta": {
+      "mode": "eligible"
+     }
+    }
+   },
+   "ads_meta": {
+    "deboosting": null,
+    "fly_wheel": null,
+    "organic_ads_count": 7,
+    "rp_ads_count": 3
+   },
+   "aisle_experience_instrumentation_info": {
+    "aisle_experience_shown": false,
+    "aisle_eligible_query": false,
+    "aisle_experience_not_shown_reason": "AisleExperienceExperimentNotEnabled"
+   },
+   "convo_commerce_widget_info": {
+    "is_convo_commerce_widget_enabled": false,
+    "convo_commerce_widget_not_shown_reason": "prompts list is empty"
+   },
+   "tertiary_store_deboosted_instrumentation": {
+    "tertiary_deboosting_default_done": false,
+    "tertiary_deboosting_explore_done": false,
+    "tertiary_deboosting_vector_done": false
+   },
+   "explore_expansion_instrumentation_info": {
+    "masterFlagEnabled": false,
+    "enabled": false
+   },
+   "model_meta_info": {
+    "head_or_tail_ranker_model_meta": {
+     "model_name": "search-ranking-3",
+     "success": true,
+     "model_input_product_count": 109,
+     "model_output_product_count": 95,
+     "model_selected_count": 95
+    },
+    "n1_ranker_model_meta": {
+     "model_name": "user-search-ranker-1",
+     "error": "N1 model not enabled: N1 ranker experiment is not present or in control variant",
+     "model_output_product_count": 0
+    },
+    "overall_ranker_model_meta": {
+     "model_output_product_count": 0
+    }
+   },
+   "substitution_experience_info": {
+    "substitution_not_done_reason": "HookSKUsNotOOS"
+   },
+   "buy_again_oos_info": {
+    "buy_again_oos_count": 0,
+    "buy_again_oos_pvids": "",
+    "buy_again_top_two_oos_count": 0
+   },
+   "hook_sku_oos_info": {
+    "hook_sku_oos_count": 0,
+    "hook_sku_oos_pvids": ""
+   },
+   "query_segmentation_info": {
+    "is_realtime_model_data_fetched": false,
+    "realtime_model_not_enabled_reason": "mongo_data_exists"
+   },
+   "query_similarity_meta": {
+    "query_similarity_done": false,
+    "query_similarity_not_done_reason": "below_segment_threshold",
+    "similar_query_pst_data_exist": false
+   },
+   "ads_organic_overlap_meta": {
+    "total_ad_count": 7,
+    "ad_span_overlap": 7
+   },
+   "relevance_ranking_meta": {
+    "dedup_applied": true,
+    "viewport_size": 6,
+    "organic_duplicate_present": 1,
+    "organic_duplicate_replaced": 1
+   },
+   "search_assist_filters_meta": {
+    "assist_widget_present": false,
+    "assist_dimensions_rendered": 0
+   }
+  },
+  "experiments": {
+   "OR2_MIGRATION_EXPERIMENT": {
+    "experimentName": "search_or2_migration",
+    "experimentId": "dummy_id_for_or2_migration_experiment",
+    "variantName": "test2"
+   },
+   "PLA_AD_SLOTS_REVAMP_EXPERIMENT": {
+    "experimentName": "search_ads_pagination_fix",
+    "experimentId": "51e1b712-2c31-495b-b1ce-9e80371aaf1b",
+    "variantName": "control"
+   },
+   "PVID_SEARCH_CATALOGUE_EXPERIMENT": {
+    "experimentName": "pvid_search_catalogue_experiment",
+    "experimentId": "2adb51f8-afec-43dd-b055-6aa48fce2d73",
+    "variantName": "test"
+   },
+   "REALTIME_PT_BRAND_EXPERIMENT": {
+    "experimentName": "real_time_query_segmentation",
+    "experimentId": "b62df3ba-b741-42f8-8692-63aba370f5bf",
+    "variantName": "test5"
+   },
+   "SEMANTIC_EXPERIMENT_V4": {
+    "experimentName": "vector_recall_v8",
+    "experimentId": "479283b9-7a7f-4518-83c5-cd3900314c40",
+    "variantName": "semantic_variant_3"
+   },
+   "category_cohort_based_ranking_experiment": {
+    "experimentName": "category_cohort_based_ranking_experiment_e5_ss_v15",
+    "experimentId": "92e7ccba-89e2-4e16-bac8-bfe9b6e8b9d7",
+    "variantName": "test1"
+   },
+   "organic_ucl_id_sliding_window_experiment": {
+    "experimentName": "uclid_logic_revamp",
+    "experimentId": "bac54414-e5e1-4649-8084-640d56891d07",
+    "variantName": "test"
+   },
+   "search_broad_contextual_ads_experiment_name": {
+    "experimentName": "broad_search_ad_widget",
+    "experimentId": "2467e3b0-0db9-4b9d-88fc-3ae7b478664e",
+    "variantName": "test"
+   },
+   "sp_response_caching": {
+    "experimentName": "sp_response_caching",
+    "experimentId": "be765e43-b7d7-471e-a999-cee581e33b67",
+    "variantName": "test2"
+   },
+   "srp_ymal_mlm_model_integration": {
+    "experimentName": "srp_ymal_mlm_model_integration",
+    "experimentId": "f3544739-6a76-446e-932b-6def6c4a6be7",
+    "variantName": "control"
+   },
+   "zepto_select": {
+    "experimentName": "zepto_select",
+    "experimentId": "50cfb6f9-23e1-4bf0-9104-2ddbee5f5c17",
+    "variantName": "test"
+   }
+  },
+  "pageType": "normal",
+  "stickyHeaders": [
+   1,
+   0,
+   17
+  ],
+  "sortBottomSheetWidget": {
+   "options": [
+    {
+     "label": "Relevance (Default)",
+     "key": "relevance",
+     "value": "DESCENDING",
+     "selected": true
+    },
+    {
+     "label": "Price: Low to High",
+     "key": "price",
+     "value": "ASCENDING",
+     "selected": false
+    },
+    {
+     "label": "Price: High to Low",
+     "key": "price",
+     "value": "DESCENDING",
+     "selected": false
+    }
+   ],
+   "viewMeta": {
+    "titleV2": [
+     {
+      "text": "Sort by",
+      "variant": "heading3",
+      "style": {
+       "color": ""
+      }
+     }
+    ],
+    "titlePadding": [
+     20,
+     16,
+     12,
+     16
+    ],
+    "applyLabel": [
+     {
+      "text": "Show 0 product",
+      "variant": "cta2",
+      "style": {
+       "color": "#FFFFFF"
+      }
+     }
+    ],
+    "applyBackgroundColor": "#FF3269",
+    "applyBorderColor": "#FF3269",
+    "clearBorderColor": "#F0F4F9",
+    "clearLabel": [
+     {
+      "text": "Clear all",
+      "variant": "cta2",
+      "style": {
+       "color": "#FF3269"
+      }
+     }
+    ],
+    "sortItemStyle": {
+     "padding": [
+      12,
+      16,
+      12,
+      16
+     ],
+     "widthPerc": 0.62,
+     "selectedTextColor": "#262A33",
+     "selectedTextVariant": "heading7",
+     "unselectedTextColor": "#262A33",
+     "unselectedTextVariant": "body3",
+     "handleColor": "#FF3269",
+     "handleBackgroundColor": "#F9F9FD",
+     "disabledTextColor": "#958E9A",
+     "disabledTextVariant": "body3",
+     "handleSize": 16,
+     "labelSpacing": 0
+    }
+   }
+  },
+  "isProductGridEnabled": true,
+  "isFiltersRevampEnabled": false,
+  "pageMeta": {
+   "viewMeta": {},
+   "refreshResolver": {
+    "config": {
+     "appParams": {
+      "queryTerm": "paneer",
+      "pageType": "search",
+      "productGridSize": 3,
+      "zeptoSelectStoreFront": true
+     }
+    },
+    "url": "cfs/api/v1/bulk-widget-data",
+    "subscriptions": [
+     "cart_change"
+    ],
+    "type": "cfs_upsell_resolver"
+   },
+   "showAtcShimmer": true,
+   "pageExpiryTTLInMinutes": 5
+  },
+  "nextPageParams": {
+   "filterMode": 1,
+   "pageNumber": 4
+  },
+  "filterMode": 1
+ }
+}

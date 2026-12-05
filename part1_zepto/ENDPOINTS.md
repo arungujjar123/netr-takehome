@@ -1,8 +1,8 @@
 # Zepto endpoints (A-01 discovery)
 
 Source: three HAR captures made by hand in Chrome on 2026-12-04 (one per locality; Zepto web,
-`app_version` 18.3.2). They live in `C:\netr-takehome\part1_zepto\*.har`, are gitignored and were
-**not** committed. Everything below is redacted: no cookie, token, signature, device, session or
+`app_version` 18.3.2). They are kept outside any repository
+(`C:\zepto-captures\from-netr-part1\*.har`, read-only) and were **never** committed. Everything below is redacted: no cookie, token, signature, device, session or
 user value appears here. Store IDs are shown only as 8-character sha256 fingerprints. The
 scripts that produced these facts are in `part1_zepto/discovery/`. They only read a HAR path
 given as an argument, and print structure, header names, counts and fingerprints.
