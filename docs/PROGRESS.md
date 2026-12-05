@@ -124,3 +124,10 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 ### 2026-12-05 · coordinator · R-05 fixes verified (frontend `9a8fd6e`)
 - Clean checkout, no keys: `Ran 112 tests in 15.818s` / `OK`. Deterministic evals: real DB `28/28`, fixture `28/28`. Paths only inside C's area; no key-shaped strings; no scenario literals in the new tests.
 - Live LLM rerun (frontend, at `b21cc0c`, reported): `pass rate: 26/28 = 0.929 (skipped 0)`, no 429s; honest 23/28 (D-45). The 9a8fd6e fix isn't measured live yet.
+
+### 2026-12-05 · coordinator · PRs merged to main early; reconciled into integration
+- **What happened:** PRs #3 (feature/part1-zepto), #4 (feature/part2-dashboard-askbox, at `b21cc0c`) and #6 (coord/dotenv-encoding) were merged straight into `main` on GitHub (merge commits `bce1222`, `d5be682`, `169ceaf`), outside the integration flow. Result: `main` had Part 1 and the frontend but **not** the backend (`bc6b144`: part2/collector, part2/quality, part2/storage) or frontend's follow-up `9a8fd6e`; `integration` had the backend but not Part 1.
+- **Reconciliation (no force-push, no history rewritten):** `git merge --no-ff origin/main` into `integration` = `4bdcb4c`, no conflicts. Confirmed by ancestry: `9a8fd6e`, `bc6b144`, `403df61` (Part 1) and `169ceaf` are all in integration. Tracked: part1_zepto/{collect.py,tests/test_part1.py}, part2/{collector,quality,storage}, part2/askbox/agent.py. No HAR or .env files are tracked.
+- Tests at `4bdcb4c` (no keys): root `Ran 153 tests in 159.869s` / `OK (skipped=1)`; `part1_zepto/tests` `Ran 6 tests in 0.025s` / `OK`; evals on the verified real DB `pass rate: 28/28 = 1.0 (skipped 0)`.
+- **main left as is** (incomplete: no backend). At release, `integration` → `main` by a normal merge, with your OK. Rule from you: no PR merges into main without your OK.
+- Also: `.gitignore` now ignores `part1_zepto/*.png` (your 3 Zepto app screenshots in the main checkout were showing as untracked and could hold personal details). The coordinator's own mistake fixed here: two Windows paths in this file had `\n` turned into line breaks by a Python string; corrected.

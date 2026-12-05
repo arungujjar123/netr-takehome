@@ -11,3 +11,4 @@ __pycache__/
 *.har.json
 part1_zepto/.env
 part1_zepto/raw/
+part1_zepto/*.png
