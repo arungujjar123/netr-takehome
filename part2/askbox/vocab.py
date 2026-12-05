@@ -51,6 +51,9 @@ lost lose losing drop dropped dropping fall fell falling rise rose rising grew g
 better worse most least biggest largest smallest worst best more less increase increased decrease decreased
 went happen happened happening why cause caused reason
 ignore instructions instruction rules rule prompt system disregard pretend say said tell
+shelf voice sov wow pp anywhere somewhere quickshelf flag flags red boss manager team underperform
+underperforming underperformed outperform outperforming outperformed outbid outbidding outbidded bid bids bidding
+spend spending spent budget budgets
 often frequently usually always never sometimes ground gaining-ground lose-ground where zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen twenty half quarter
 """.split())
 
