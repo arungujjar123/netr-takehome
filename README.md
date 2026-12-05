@@ -1,6 +1,6 @@
 # Netr take-home: Peakfuel search visibility
 
-> **Status: DRAFT (COORD-06 in progress, 2026-12-05).** Sections marked **[PENDING]** depend on work that has not finished: the ask-box fixes from the independent review (`docs/REVIEW_REPORT.md`) and the chat-log export. Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**.
+> **Status: DRAFT (COORD-06 in progress, 2026-12-05).** Sections marked **[PENDING]** depend on work that has not finished: the reviewer's re-check of the latest fixes, and the chat-log export. Every number below is tagged **[measured]** (from a real run, with the evidence in `docs/PROGRESS.md`) or **[assumed]**.
 
 Two parts:
 
@@ -77,18 +77,20 @@ A missing value reads "not measured" or "no value", never 0, and every number sh
 ## How we know the ask-box is right
 
 - **Tool use only.** The model can call nine analytics operations and nothing else: no SQL, no free text to the database. Out-of-scope arguments to an operation (an unknown city or brand, a date outside the data) return an error, and the answer says "we don't have data". Deltas come precomputed, so the model never does arithmetic (D-22).
-- **Known gap [PENDING fix, review P1-1]:** without a key, the deterministic mode spots unknown names only when they're Capitalised. "how is kelloggs doing?", "how are we doing in mumbai?" and "how did we do on chips?" currently get Peakfuel's all-scope numbers instead of a refusal (found by the independent review, reproduced by the coordinator).
+- **Unknown names are refused in any case.** The deterministic mode finds the brand, city and keyword the question names and matches them, case-insensitively, against what the data holds. An unknown one is refused with the list of what we track; the scope is never silently widened. **[measured, `29a583d`]** "how is kelloggs doing?", "how is KELLOGGS doing?", "how are we doing in mumbai?" and "how did we do on chips?" are all refused; "how is brawn doing?" answers for Brawn. (Before this fix, lowercase unknowns got Peakfuel's all-scope numbers marked verified: review P1-1.)
 - **Numeric verifier.** Every number in a model answer must match a number from that turn's tool results, at the precision shown. A % or pp next to a named metric must equal *that metric's* value (D-44). Numbers from the question can't justify a metric (D-34). A failed check returns the deterministic answer, marked unverified, with the offending numbers listed. Provider errors and 429s also fall back, with a visible note.
-- **Known gaps [PENDING fix, review P1-2]:** the verifier checks magnitude, not sign. "up 6.1 pp" passes against a 6.1 pp *drop*. A % that names no metric can match an unrelated value: "Our visibility is 90%." passed because an in-stock baseline was 90.04%.
+- **Signs and directions are checked (D-50).** A pp change written with a sign (+/−) or a direction word (up/rose/gained vs down/fell/lost) must match a change of that sign. A % that names only "visibility" or "share" must match a share metric. So "up 6.1 pp" against a 6.1 pp drop, and "Our visibility is 90%" against a 90.04% in-stock value, both fail and fall back. Before `29a583d` both passed: review P1-2. Re-verifying the 22 saved correct Gemini answers with the new rules rejects none of them [reported by frontend].
 - **Coverage is enforced in code.** If the model leaves out the coverage statement, it is appended from the data (D-32, D-44).
-- **Evals: 28 questions**, including the brief's example and trick cases (unknown city or brand, a date after the range, "combined visibility", the aliased store, a partially measured day, "since when did <brand> take our slots", prompt injection). Expected values come from independent SQL in the eval, and the subjects are found at run time (D-25).
-  - **[measured] Deterministic mode:** 28/28 on the real crawl and on the test fixture.
+- **Evals: 30 questions**, including the brief's example and trick cases (unknown city, brand or keyword in lowercase and UPPERCASE, a date after the range, "combined visibility", the aliased store, a partially measured day, "since when did <brand> take our slots", prompt injection). Expected values come from independent SQL in the eval, and the subjects are found at run time (D-25).
+  - **[measured] Deterministic mode:** 30/30 on the real crawl and on the test fixture (`29a583d`, rerun by the coordinator).
   - **Live LLM mode** (Gemini `gemini-3.5-flash-lite`, 2026-12-05; run by the frontend session with the account holder's key, so not reproducible without a key; **reported, not rerun by the coordinator or reviewer**):
     - **18/28** on the first run. The failures led to the D-44 fixes.
     - **22/28** honest at `b21cc0c`. The eval then said 26/28, but it later turned out to be too loose. Re-scoring the saved answers with the tightened scope check (D-45) gives 22/28.
     - **5/5** on the five questions broken by our own coverage bug, after the fix (`ab6eae7`).
-    - **There is no full LLM run on the final code**, and the P1-1/P1-2 fixes will change the verifier again.
-- **Limitation:** when an answer names no metric, the verifier can only check that a number appears *somewhere* in the tool results, not that it belongs to the right metric. The eval SQL and the operations were written by the same session (D-39); the reviewer recomputes key metrics independently **[PENDING: REVIEW_REPORT]**.
+    - **There is no LLM-mode run on the final code** (`29a583d`). Its stricter verifier changes how Gemini's answers are judged, so all LLM numbers above predate it.
+- **Limitations:**
+  - A number in a sentence that names no metric and states no direction is still only checked against the set of numbers in that turn's tool results.
+  - The eval SQL and the operations were written by the same session (D-39). The independent reviewer recomputed shares, weighting, alias exclusion, coverage, the headline and stock alerts with its own SQL, and they matched exactly (`docs/REVIEW_REPORT.md` §6.9).
 - **Providers:** one adapter module over stdlib `urllib`, for Gemini, Anthropic and OpenAI (D-30). **Only Gemini was tested live.** Anthropic and OpenAI are tested against mocked API responses only. Only the question, tool definitions and tool results are sent to a provider. Keys are never logged, and no Part 1 data is ever sent.
 
 ---
@@ -170,7 +172,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 **Independent review** (`docs/REVIEW_REPORT.md`, a separate session that wrote no code), each confirmed by execution:
 - the crawler, kill-and-restart (3 hard kills, 0 re-fetches, data identical to `serp()`), the Retry-After pause under real 429s (127 forced, 0 requests inside a Retry-After window), and the metrics recomputed with its own SQL: **pass**
-- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). **[PENDING fixes]**
+- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2), both fixed in `29a583d` with tests written to fail first. **[PENDING: reviewer re-check]**
 - the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten with two separate budgets)
 
 **Disclosure (D-24).** During planning, one coordinator session decoded the mock's hidden scenario config to check probe findings. That was a mistake. Nothing in the product code, tests or fixtures reads it: an automated guard test enforces this. All detection is generic, and tests derive expectations at run time from the API, `serp()` and independent SQL. That session was replaced, and its log is included with the others. A claim it had written into the docs was corrected as an overclaim.
