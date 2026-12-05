@@ -247,7 +247,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 ## AI chat logs
 
-Every Claude Code session that worked on this take-home, exported on 2026-12-05 and redacted. They're in `chat_logs/`, one folder per role:
+Every Claude Code terminal session that worked on this take-home, exported on 2026-12-05 and redacted. They're in `chat_logs/`, one folder per role:
 
 | Folder | Session | What it did |
 |---|---|---|
@@ -257,8 +257,6 @@ Every Claude Code session that worked on this take-home, exported on 2026-12-05 
 | `part2-backend/` | Part 2 backend | crawler, storage, checks |
 | `part2-frontend/` (+ 3 subagents) | Part 2 frontend | dashboard, ask-box, evals, live Gemini runs |
 | `reviewer/` | independent reviewer | reviews D-01, D-02, D-03 |
-
-`chat_logs/advisor/` will hold the redacted log of the separate advisory Claude session the operator used for guidance.
 
 **Redaction** (`tools/redact_logs.py`). It replaces values with `[REDACTED:<category>]` and changes nothing else:
 - **Patterns:** API keys (Google, Anthropic, OpenAI, GitHub), JWTs, AWS WAF tokens, cookie and auth headers (including Zepto session ids), bearer tokens, email addresses other than no-reply and documentation addresses, Indian phone numbers.
