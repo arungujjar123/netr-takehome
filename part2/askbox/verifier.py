@@ -147,11 +147,11 @@ def _matches(x, dp, candidates):
 # precision), not just any number in the tool output. Simple rule: the nearest metric name before the number in the
 # same sentence decides. A metric value inside a list row (a keyword, store, brand, city) is eligible only if the row's
 # name appears in that sentence; top-level values always are. Numbers that cannot be bound use the general rule.
-METRIC_NAMES = (
-    ("sponsored_share", re.compile(r"\bsponsored\b", re.I)),
-    ("organic_share", re.compile(r"\borganic\b", re.I)),
-    ("in_stock_rate", re.compile(r"\bin[- ]stock\b", re.I)),
-    ("presence", re.compile(r"\bpresence\b|\bon the first screen in\b", re.I)),
+METRIC_NAMES = (      # D-02: "_" counts as a separator, so organic_share / in_stock_rate are recognised
+    ("sponsored_share", re.compile(r"(?<![a-z])sponsored(?![a-z])", re.I)),
+    ("organic_share", re.compile(r"(?<![a-z])organic(?![a-z])", re.I)),
+    ("in_stock_rate", re.compile(r"(?<![a-z])in[-_ ]stock(?![a-z])", re.I)),
+    ("presence", re.compile(r"(?<![a-z])presence(?![a-z])|(?<![a-z])on the first[-_ ]screen in(?![a-z])", re.I)),
 )
 METRIC_KEYS = {m for m, _ in METRIC_NAMES}
 LIST_METRIC = {"organic": "organic_share", "sponsored": "sponsored_share"}
@@ -162,13 +162,16 @@ UNBIND_BETWEEN = re.compile(r"\b(?:coverage|volume[- ]weighted|searches measured
 SENTENCE_END = re.compile(r"[.;:!?](?=\s)|\n")
 # P1-b: a % or pp that names only "visibility"/"share" (no specific metric) binds to the share metrics, so it cannot be
 # justified by an in-stock rate or a coverage figure ("our visibility is 90%" vs in_stock_rate.baseline 0.9004)
-GENERIC_SHARE = re.compile(r"\b(?:visibility|visible|share)\b", re.I)
+GENERIC_SHARE = re.compile(r"(?<![a-z])(?:visibility|visible|share|shares|slots?|first[-_ ]screen)(?![a-z])", re.I)
+# D-02: a clause ends at , ; : ) or a joining word; binding and direction look on BOTH sides of a number in its clause
+CLAUSE_END = re.compile(r"[,;:)]|[.!?](?=\s|$)|\n|\b(?:and|while|but|whereas|with|versus|vs)\b", re.I)
 SHARE_METRICS = ("organic_share", "sponsored_share", "presence")
 # P1-b: direction words between the previous number and this one assert a sign for a pp change
-UP_RE = re.compile(r"\b(?:up|rose|risen|rising|rises|gain(?:ed|s|ing)?|increas\w*|grew|grown|grows|higher|"
-                   r"improv\w*|climb\w*|jump\w*)\b", re.I)
-DOWN_RE = re.compile(r"\b(?:down|fell|fallen|falling|falls|drop\w*|lost|los(?:es|ing)|declin\w*|decreas\w*|lower|"
-                     r"slipp?\w*|shed|sank|sunk|slid|shrank|shrunk)\b", re.I)
+UP_RE = re.compile(r"\b(?:up|ris(?:e|es|en|ing)|rose|gain\w*|increas\w*|grew|grow\w*|higher|improv\w*|"
+                   r"climb\w*|jump\w*|surg\w*|soar\w*|spik\w*|boost\w*)\b", re.I)
+DOWN_RE = re.compile(r"\b(?:down|fell|fall\w*|drop\w*|lost|loss\w*|los(?:e|es|ing)|declin\w*|decreas\w*|lower\w*|"
+                     r"dip\w*|plung\w*|slump\w*|slipp?\w*|slid\w*|shed|sank|sunk|shr[ai]nk\w*|shrunk|tumbl\w*|"
+                     r"worsen\w*|crash\w*)\b", re.I)
 
 
 def metric_occurrences(envelopes):
@@ -206,32 +209,54 @@ def metric_occurrences(envelopes):
     return occ
 
 
+def _clause(text, start, end):
+    """-> (lo, hi): the clause around text[start:end], cut at clause ends and at neighbouring numbers."""
+    lo = max((m.end() for m in CLAUSE_END.finditer(text, 0, start)), default=0)
+    m = CLAUSE_END.search(text, end)
+    hi = m.start() if m else len(text)
+    prev_num = [mo.end() for mo in NUM_RE.finditer(text, lo, start)]
+    nxt = NUM_RE.search(text, end, hi)
+    return (max([lo] + prev_num), nxt.start() if nxt else hi)
+
+
+def _nearest(rx_list, text, lo, start, end, hi):
+    """Nearest match of any (name, rx) on either side of the number inside [lo, hi). -> (name, gap_text) or None."""
+    best = None
+    for name, rx in rx_list:
+        for mo in rx.finditer(text, lo, start):
+            d = start - mo.end()
+            if best is None or d < best[0]:
+                best = (d, name, text[mo.end():start])
+        for mo in rx.finditer(text, end, hi):
+            d = mo.start() - end
+            if best is None or d < best[0]:
+                best = (d, name, text[end:mo.start()])
+    return (best[1], best[2]) if best else None
+
+
 def _bind(text, start, end, unit, occ):
-    """-> (metric, candidate numbers) when the number is bound to a named metric, else None."""
+    """-> (metric label, candidate numbers) when the number is bound to a metric, else None.
+    Order: a specific metric name in the number's clause (either side, nearest) > a generic share word in the clause >
+    the nearest specific / generic name earlier in the sentence (R-05) > for a %, no name at all -> share metrics."""
     kind = "share" if unit in ("%", "percent") else "delta" if unit.startswith("p") else None
     if kind is None or UNBIND_AFTER.match(text[end:]):
         return None
     s0 = max((m.end() for m in SENTENCE_END.finditer(text, 0, start)), default=0)
     m_end = SENTENCE_END.search(text, end)
     sentence = text[s0:m_end.start() if m_end else len(text)].lower()
-    window = text[s0:start]
-    best = None
-    for name, rx in METRIC_NAMES:
-        for mo in rx.finditer(window):
-            if best is None or mo.end() > best[1]:
-                best = (name, mo.end())
-    names = (best[0],) if best else None
-    if best is None:
-        g = None
-        for mo in GENERIC_SHARE.finditer(window):
-            g = mo
-        if g is None:
-            return None
-        best, names = ("share metrics", g.end()), SHARE_METRICS
-    if UNBIND_BETWEEN.search(window[best[1]:]):
+    lo, hi = _clause(text, start, end)
+    generic = [("share metrics", GENERIC_SHARE)]
+    found = (_nearest(METRIC_NAMES, text, lo, start, end, hi) or _nearest(generic, text, lo, start, end, hi)
+             or _nearest(METRIC_NAMES, text, s0, start, start, start) or _nearest(generic, text, s0, start, start, start))
+    if found is not None and UNBIND_BETWEEN.search(found[1]):
         return None
+    if found is None:
+        if kind != "share":
+            return None
+        found = ("share metrics", "")             # D-02: an unnamed % ("Peakfuel is at 90%") is a share figure
+    names = SHARE_METRICS if found[0] == "share metrics" else (found[0],)
     cands = {n for m, k, n, q in occ if m in names and k == kind and (not q or any(x in sentence for x in q))}
-    return (best[0], cands) if cands else None
+    return (found[0], cands) if cands else None
 
 
 def _fmt(x, dp):
@@ -239,19 +264,25 @@ def _fmt(x, dp):
     return t[1:] if t.startswith("-") and float(t) == 0 else t
 
 
-def _direction(text, lo, start, sign):
-    """+1 / -1 from an explicit sign, else from the last direction word between lo and the number; None if neither."""
+def _direction(text, start, end, sign):
+    """+1 / -1 from an explicit sign, else from the nearest direction word on either side of the number inside its
+    clause (D-02: "a 6.1 pp increase", "6.1 pp higher", "dipped 42.9 pp"); None if neither."""
     if sign == "+":
         return 1
-    if sign in ("-", "\u2212"):
+    if sign in ("-", "−"):
         return -1
-    w = text[lo:start]
-    last = None
+    lo, hi = _clause(text, start, end)
+    best = None
     for rx, d in ((UP_RE, 1), (DOWN_RE, -1)):
-        for mo in rx.finditer(w):
-            if last is None or mo.end() > last[0]:
-                last = (mo.end(), d)
-    return last[1] if last else None
+        for mo in rx.finditer(text, lo, start):
+            g = start - mo.end()
+            if best is None or g < best[0]:
+                best = (g, d)
+        for mo in rx.finditer(text, end, hi):
+            g = mo.start() - end
+            if best is None or g < best[0]:
+                best = (g, d)
+    return best[1] if best else None
 
 
 def _signed_pp(envelopes):
@@ -291,13 +322,10 @@ def verify(answer: str, envelopes, question: str = "", default_year: int | None 
     bad = [d for d in dates if d not in ok_dates]
     occ = metric_occurrences(envelopes)
     signed = _signed_pp(envelopes)
-    prev_end = 0
     for v, dp, unit, raw, end, start, sign in _numbers_in_text(text):
         is_metric = bool(unit) or dp > 0
         is_pp = unit.startswith("p") and unit != "percent"
-        s0 = max((m.end() for m in SENTENCE_END.finditer(text, 0, start)), default=0)
-        direction = _direction(text, max(s0, prev_end), start, sign) if is_pp else None
-        prev_end = end
+        direction = _direction(text, start, end, sign) if is_pp else None
         bound = _bind(text, start, end, unit, occ)
         if bound is not None:
             name, candidates = bound
