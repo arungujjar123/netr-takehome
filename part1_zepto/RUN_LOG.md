@@ -62,14 +62,21 @@ Each cell's row count equals the item count the collector logged during the craw
 
 ## 5. Repeated products: every listed slot is a row
 
-Decision 2026-12-05: one row per listed slot. 1,002 slots show a variant that already appeared earlier in the
-same list (1–64 per cell); they are kept. 864 of them follow a **sponsored** first appearance: typically the ad slot near the top,
-then the same product's organic slot further down (e.g. Koramangala "protein bar": Stroom Choco Orange Dream 63 g × 2
-at position 19 as an ad and at 278 organically). `sponsored` tells the two apart. An earlier parse that kept only first
-appearances produced 7,933 rows; it was replaced before delivery.
+Decision 2026-12-05: one row per listed slot. **Repeat slot (single definition, used by `parse.py` and `verify.py`):
+a row whose `(product, store_id)` already appeared earlier in the same locality × keyword list**, where `product`
+is the CSV's product text (name + pack size). Anyone can recount it from the CSV alone.
+Count: **1,006 repeat slots** (1–64 per cell), all kept. **865** of them follow a **sponsored** first appearance: typically
+the ad slot near the top, then the same product's organic slot further down (e.g. Koramangala "protein bar": Stroom Choco Orange
+Dream 63 g × 2 at position 19 as an ad and at 278 organically). `sponsored` tells the two apart.
 
-## 6. verify.py (real output, abridged)
+Earlier drafts said 1,002 / 864. That counted by Zepto's internal `variant_id`. The 4 extra slots under the CSV
+definition are distinct variants with an identical name, pack and store: "Red Bull Assorted Pack (4 combo)" in the
+energy-drink lists of all 3 localities, and one Beyond Snack banana-chips pack in Yelahanka "chips". An earlier parse that kept only
+first appearances produced 7,933 rows; it was replaced before delivery.
 
+## 6. verify.py (real output)
+
+With the local raw archive:
 ```
 > python verify.py --seed 20261205
 file: ...\output\zepto_search_results.csv  rows: 8935
@@ -77,17 +84,24 @@ file: ...\output\zepto_search_results.csv  rows: 8935
 [ok] groups present: 30/30
 [ok] positions contiguous 1..n in every group
 [ok] duplicate (locality, keyword, position): 0
-[info] same (product, store_id) twice in a group: 1006   (the repeated slots of section 5)
+[info] repeat slots (row whose product+store_id already appeared earlier in the same list): 1006
 [info] blank cells per column: none
 [ok] sponsored / in stock are yes|no
 [ok] crawled_at ISO-8601 with offset
 [info] sponsored rows: 1849, out of stock: 404, Amul rows: 359
 [ok] amul_only.csv == Amul subset (359 rows)
 [ok] 10/10 random rows match raw
-RESULT: PASS
+RESULT: PASS          (exit 0)
 ```
 
-The raw re-derivation reads `raw/` (local, gitignored), so on a fresh clone that one check needs a new crawl.
+On a fresh clone (`raw/` is gitignored), the same command prints the same lines up to `amul_only.csv`, then:
+```
+[skip] raw files not present (gitignored); checked against raw_samples/ instead
+[ok] 91/91 rows covered by raw_samples/ (4 pages) match their sample
+RESULT: PASS          (exit 0)
+```
+Before this fix, `verify.py` crashed on a fresh clone with `FileNotFoundError` on `raw/…/7.json` (exit 1), as the re-review found.
+
 The parser was also run on the browser HAR responses: `output/har_parser_demo.csv`, 1,048 rows. Its first line labels it
 as *not* collected by our code. `verify.py` passes on it too (10/10 rows re-derived from the HAR entries).
 

@@ -72,11 +72,14 @@ def rupees(paise) -> str:
 
 def rows_for_cell(pages: list[dict], locality_name: str, keyword: str) -> tuple[list[dict], dict]:
     """pages: [{"page": n, "crawled_at": str, "raw_file": str, "response": {...}}], any order.
-    Returns (rows, stats). Each row has the CSV columns plus trace fields prefixed with '_'."""
+    Returns (rows, stats). Each row has the CSV columns plus trace fields prefixed with '_'.
+    stats["repeat_slots"] = rows whose (product, store_id) already appeared earlier in this
+    list: the same CSV-visible definition verify.py uses, so anyone can recount it from the CSV."""
     rows, seen, repeats = [], set(), 0
     for pg in sorted(pages, key=lambda p: p["page"]):
         for it in extract_items(pg["response"]):
-            key = it["variant_id"] or (it["name"], it["packsize"], it["store_id"])
+            product = it["name"] if not it["packsize"] else f"{it['name']} ({it['packsize']})"
+            key = (product, it["store_id"] or "")
             repeats += key in seen  # counted for reporting only; the slot is still emitted
             seen.add(key)
             rows.append({
