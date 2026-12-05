@@ -427,3 +427,223 @@ To reach **SHIP WITH NOTES**:
 5. Re-run `python -m unittest discover -s tests -t .` and the evals after the fixes.
 
 Part 2's crawler, storage, checks and metrics need no change to ship.
+
+---
+
+## Re-review D-02 (2026-12-05, `origin/integration` @ `33165f1`)
+
+Scope from the coordinator: (1) Part 1 at `4bb2dc3`; (2) the ask-box fixes at `29a583d`; (3) the README. The sections above are unchanged.
+
+Setup:
+- Fresh clone pulled to `33165f1`, no `.env`, no LLM key.
+- No `.env`, `C:\zepto-captures`, HAR or screenshot was opened.
+- The real-crawl DB is the killed-and-resumed crawl from §6.4 after `quality run`, copied to `data/quickshelf.db`.
+
+### R-0 Suite
+```
+$ python -m unittest discover -s tests -t .        (no key)
+Ran 166 tests in 155.752s
+OK (skipped=1)
+$ python -m part2.askbox.evals --db data/quickshelf.db  → pass rate: 30/30 = 1.0  (skipped 0)
+$ python -m part2.askbox.evals --db data/fixture.db     → pass rate: 30/30 = 1.0  (skipped 0)
+```
+
+### R-1 Part 1 deliverable: **P0-1 CLOSED**, with two new P2s
+
+`verify.py` on the committed CSV, fresh clone (verbatim except the path):
+```
+$ python verify.py --seed 20261205
+file: …\part1_zepto\output\zepto_search_results.csv  rows: 8935
+[ok] header == D-29
+[ok] groups present: 30/30
+[ok] positions contiguous 1..n in every group
+[ok] duplicate (locality, keyword, position): 0
+[info] same (product, store_id) twice in a group: 1006
+[info] blank cells per column: none
+[ok] sponsored / in stock are yes|no
+[ok] crawled_at ISO-8601 with offset
+[info] sponsored rows: 1849, out of stock: 404, Amul rows: 359
+[ok] amul_only.csv == Amul subset (359 rows)
+Traceback (most recent call last):
+  …
+FileNotFoundError: [Errno 2] No such file or directory: '…\part1_zepto\raw\koramangala\protein_bar\7.json'
+exit=1
+$ python -m unittest discover -s tests      (part1_zepto)
+Ran 6 tests in 0.031s
+OK
+```
+
+Independent re-derivation (`p1_rederive.py`: my own flattening of `layout[].data.resolver.data.items[].productResponse`, not `parse.py`). It covers every CSV row whose trace points at a committed `raw_samples/` page:
+```
+rows backed by committed raw_samples: 91 of 8935; checked 91; mismatches 0
+10 random sampled rows (all re-derived above):
+Yelahanka Ne | ice cream    | pos  16 | Dairy Day    | sp=no  | ₹  37.00 | stock=yes | units=  30 | Dairy Day Butterscotch Ice Cream Cone
+Koramangala  | protein bar  | pos   9 | Yoga Bar     | sp=yes | ₹  39.00 | stock=yes | units=  14 | Yoga Bar Protein Wafer with 10g Protein
+Koramangala  | greek yogurt | pos   5 | Pride Of Cow | sp=yes | ₹  85.00 | stock=yes | units=   3 | Pride Of Cows Greek Yogurt | Blueberry
+Yelahanka Ne | ice cream    | pos  23 | Arun Ice Cre | sp=yes | ₹ 150.00 | stock=yes | units=   4 | Arun Vanilla Ice Cream Tub | Classic Cre
+Koramangala  | greek yogurt | pos  11 | Country Deli | sp=yes | ₹  38.00 | stock=yes | units=   3 | Country Delight 10g Protein Natural Gree
+Yelahanka Ne | ice cream    | pos   9 | Dairy Day    | sp=yes | ₹ 188.00 | stock=yes | units=   9 | Dairy Day Brownie Choco Fudge Ice cream
+Koramangala  | greek yogurt | pos  15 | Country Deli | sp=yes | ₹  39.00 | stock=yes | units=   4 | Country Delight 10g Protein Greek Yoghur
+Koramangala  | greek yogurt | pos  20 | Akshayakalpa | sp=no  | ₹  63.00 | stock=yes | units=   1 | Akshayakalpa Organic Greek Yogurt - Natu
+Koramangala  | greek yogurt | pos   2 | Milky Mist   | sp=no  | ₹  46.00 | stock=yes | units= 110 | Milky Mist Greek Yogurt (1 pc (100 g))
+Koramangala  | protein bar  | pos   3 | Yoga Bar     | sp=no  | ₹  30.00 | stock=yes | units=   6 | Yoga Bar 5g Protein Bar, Dark Chocolate
+out-of-stock rows with units>0: 0; in-stock rows with units=0: 0; non-positive price: 0
+distinct store_id per locality: {Koramangala: 3, Whitefield: 4, Yelahanka: 4} | shared across localities: 0
+crawled_at range: 2026-12-05T13:55:54+05:30 -> 2026-12-05T14:08:43+05:30
+cells: 30 | rows per cell min/max: 84 463
+amul_only rows: 359 | brand values: ['Amul'] | main CSV rows with 'amul' in brand (any case): 359
+```
+
+| Check | Result |
+|---|---|
+| Real endpoints, our code, not a browser | PASS: stdlib client; RUN_LOG lists all 312 + 2 + 2 requests |
+| 3 localities × 10 keywords; location really differs | PASS: 30/30 cells; **0 store_ids shared between localities** |
+| Exact columns; sponsored yes/no | PASS: header == brief; yes/no only; no comment line in the deliverable |
+| Raw files back the rows (10-row sample) | PASS: 91/91 rows from the 4 committed pages re-derive exactly. The other 8,844 rows can't be checked from committed evidence (by design: 4 samples) |
+| Timestamps / duplicates / gaps / price / stock | PASS: inside the 13:55:54–14:08:43 run window; 0 duplicate positions; positions contiguous; 0 OOS-with-units, 0 in-stock-with-0, 0 non-positive prices; the two ice-cream caps are disclosed |
+| Units available honest | PASS: `availableQuantity`; "true inventory or capped" is disclosed as unproven |
+| Synthetic or hand-made rows | none found: every sampled row re-derives from a raw response with a matching store and timestamp |
+| METHODOLOGY ≤ ½ page, accurate | PASS: 301 words; claims match RUN_LOG and the CSV |
+| RUN_LOG vs CSV | PASS: 10 cell counts checked (incl. 84 min, 463 max, the caps 463/459), totals 8,935 / 359 / 1,849 / 404, 11 distinct store_ids, Amul-zero keywords = {chips, energy drink, muesli, protein bar} |
+| ENDPOINTS §6 | CLOSED (P1-5 part): now "live collection complete (session bootstrapped from the operator's browser)" |
+| `137cbae` merged | CLOSED (`4bb2dc3` merged) |
+| raw_samples redaction | PASS: in all 4 files, `uclId` is redacted or empty, `userSessionId` redacted, 0 emails, 0 mobile-like numbers, 0 JWT-like strings. The identifiers common to all 4 samples are `experimentId`s, ad-tag attachment ids/paths and a relevance id, none account-specific (values never printed) |
+
+New P2s:
+- **R-P2a `verify.py` crashes on a fresh clone (exit 1, traceback)** when it reaches the raw re-derivation, because `raw/` is gitignored. RUN_LOG/README say "on a fresh clone verify.py can check structure but not the raw re-derivation". In practice the evaluator sees a crash, not a skip. Fix: fall back to `raw_samples/` for the rows they back, skip the rest with a clear `[skip]` line, and exit 0.
+- **R-P2b repeat-slot count.** README/RUN_LOG say "1,002 repeat slots, 864 after a sponsored first appearance". `verify.py` on the same CSV prints 1,006, and I count 1,006 / 865 by product name. The 1,002 is counted by variant id, which exists only in the local `raw/`. Say which definition the number uses, or quote 1,006.
+
+### R-2 Ask-box fixes (`29a583d`)
+
+**P1-1 (silent widening): NOT CLOSED (narrowed), plus a NEW regression.** Real crawl, CLI, no key (`askbox_rr.py`; calls shown as op + entity args + error flag):
+
+| # | Question | Result |
+|---|---|---|
+| 1–4 | how is kelloggs / KELLOGGS doing?; how are we doing in mumbai?; how did we do on chips? | refused ✔ |
+| 10 | what about kelloggs? | refused (as an unknown keyword) ✔ |
+| 14 | how did our protein bars do in delhi? | refused ✔ |
+| 5 | kelloggs visibility this week | **Peakfuel all-scope numbers, no note ✘** |
+| 6 | Kelloggs share this week? | **Peakfuel all-scope ✘** (sentence-start capital skipped; no `'s`) |
+| 7 | show me nestle's numbers | **Peakfuel all-scope ✘** ("numbers" not in the `'s` noun list) |
+| 8 | compare us with kelloggs | **Peakfuel all-scope ✘** |
+| 11 | Mumbai visibility this week? | **Peakfuel all-scope ✘** |
+| 12 | cold coffee numbers this week | **Peakfuel all-keyword ✘** |
+| 13 | how did we do on protein bar in pune vs mumbai? | answers Pune; **"mumbai" silently dropped ✘** |
+| 9 | is nestle beating us? | competitor table for the tracked brands; never says Nestle isn't tracked (misleading) |
+| 15 | **how are we doing in bangalore?** | **refused: "we don't have data for city 'bangalore'" ✘ REGRESSION** |
+| 16–22 | hsr layout on oats; at koramangala; oats and muesli last week; how did brawn do on peanut butter; peakfuel on organic; in general; first screen yesterday | answered correctly, no false refusals ✔ |
+
+Regression proof, the same question on the previous code (`git archive 0b9e6f9 part2`) vs now:
+```
+== 0b9e6f9: how are we doing in bangalore?
+Peakfuel, all keywords, in Bengaluru, this week (2026-11-08 to 2026-11-14): organic first-screen share 33.0% (−4.3 pp …
+== 33165f1:
+We don't have data for that: we don't have data for city 'bangalore'. Cities in the data: Bengaluru, Pune. …
+```
+Cause:
+- The new `SLOT_CITY_RE` check flags "bangalore" as unknown, because it isn't in `known_words`. The existing `bangalore → Bengaluru` synonym (fallback.py:133) sets `p.city` but doesn't stop the flag.
+- The slot parser only knows four phrasings. Anything else (`<name> visibility`, `compare us with <name>`, `<name>'s numbers`, a capitalised name at sentence start) falls through to the default all-scope answer.
+
+Fix:
+- Add synonyms to `known_words` (or check `p.city` before flagging).
+- Invert the default: any token that isn't stop vocabulary and isn't a known entity or keyword word should be refused or named ("I don't recognise 'X'"), instead of being caught only in fixed slots.
+- Treat a sentence-start capital the same as any other word.
+- Add these phrasings to the evals.
+
+**P1-2 / D-50 (sign, direction, unbound 90%): NOT CLOSED (narrowed).** Real crawl envelopes: `visibility(this week, protein bar)` organic −6.06 pp, in-stock baseline 0.9004; `slot_changes(protein bar, Bengaluru)` Brawn sponsored +42.86 pp.
+```
+PASS  organic, truth 'fell'                    []
+fail  organic, 'rose'                          ['6.1 pp (not the organic_share value, or the wrong direction)']   ✔ fixed
+PASS  dir word AFTER: 'a 6.1 pp increase'      []        ✘ wrong sign verifies
+PASS  dir word AFTER: '6.1 pp higher'          []        ✘
+fail  synonym: 'improved'                      [...]     ✔
+PASS  synonym: 'surged'                        []        ✘
+PASS  synonym: 'strengthened by'               []        ✘
+fail  no metric word: 'We were up 6.1 pp'      [...]     ✔
+PASS  Brawn truth 'gained'                     []
+PASS  Brawn 'dipped'                           []        ✘
+PASS  Brawn 'plunged'                          []        ✘
+PASS  Brawn 'slumped'                          []        ✘
+PASS  Brawn 'a 42.9 pp drop'                   []        ✘
+fail  unbound 'Our visibility is 90%'          ['90% (not the share metrics value)']   ✔ fixed
+PASS  unbound 'We hold 90% of slots'           []        ✘ matches in-stock 0.9004
+PASS  unbound 'Peakfuel is at 90%'             []        ✘
+PASS  unbound 'ranks 90% of the time on top'   []        ✘
+```
+The exact cases from §4 are fixed. The direction is read only from words *before* the number (`_direction(text, lo, start, …)`), and the word lists are closed. So "a 6.1 pp increase", "a 42.9 pp drop" and "6.1 pp higher" (all very common LLM phrasings), and synonyms like dipped, plunged, slumped, surged, verify with the wrong sign.
+
+Fix:
+- Also scan a short window after the number, up to the end of the clause.
+- Widen the lists, or invert the rule: require any pp claim in a sentence with a direction-like verb to carry the sign, and require the model to copy `delta_display` with its sign.
+- A % with no metric name should bind to the share metrics by default rather than to every number.
+
+The README line "Signs and directions are checked (D-50)" overclaims until this is done. Only the deterministic mode ships verified-by-construction, and that mode isn't affected.
+
+**D-49 (competitor streaks → watch): CLOSED.**
+```
+brand=all: alerts= [('P001','S04','Peakfuel',4), ('P001','S05','Peakfuel',4)]
+           watch with >=3 days: [('P047','S05','Brawn',3,'possibly noise; competitor stock is context, not an action'),
+                                 ('P180','S08','FitFolk',3,'possibly noise; …')]  | watch total 14
+brand=Peakfuel: alerts= P001 S04/S05 (4 days) | watch total 2
+```
+**P2-8 (scenario literals in tests): CLOSED.** `git grep -nwE "Brawn|Nutrova|Grainly|Cocobloom|FitFolk" -- tests part2` (outside the evals) and `git grep -nE "2026-1[01]-[0-9]{2}" -- tests` → no output.
+**P2-9 (eval blind spots): PARTIAL.** Lowercase, uppercase and unknown-keyword cases were added (`trick_unknown_city`, `trick_unknown_brand`, `trick_upper_brand`, `trick_unknown_keyword`, all PASS). There's no case for slot-free phrasings, city synonyms ("bangalore"), or post-number direction words, which is how the R-2 failures above got through.
+
+### R-3 README (`33165f1`)
+
+**P1-3 (scale and cost): CLOSED, with one new P2.**
+- The two-budget section is right and reconciled with D-43.
+- My recomputation:
+  - 312 requests over 13:55:46–14:08:43 (777 s) = **0.40 req/s**
+  - 303 pages / 30 cells = **10.1 pages per search**
+  - 8,935 / 303 ≈ 29.5 slots per page
+  - first screen only: 6,000 / 0.40 = 15,000 s = **4.2 h per run**
+  - full depth: 6,000 × 10.1 / 0.40 ≈ **42 h**
+  - Budget A: 6,000 at 10 rps ≈ 10 min; 18,500 ≈ 31 min
+- The conclusion (page 1 four times a day, depth on rotation) follows.
+- A cost section exists, tagged [assumed].
+- **R-P2c (new): page size understated about 6×.** "page-1 responses are ≈ 65 KB [measured, Part 1 sample] × 24,000 ≈ 1.6 GB a day raw, a few hundred MB compressed". The committed page-0 samples are **307,520 / 419,031 / 478,647 bytes** of compact JSON (already redacted). 65 KB matches the smoke test's transfer size, probably compressed. Raw is then ≈ 10 GB/day, or ≈ 1.6 GB/day only if stored compressed. "Tens of GB a month at most" becomes ≈ 50 GB/month compressed at 30-day retention, or ≈ 300 GB raw. Fix the figure and the tag.
+
+**Part 1 section vs RUN_LOG and CSV:** 8,935 / 359 / 1,849 / 404, 30/30, 312 = 9 location + 303 search, 11 distinct store_ids (3–4 per locality), ice-cream caps 463 / 459, and the Amul-absent keywords all match. Exceptions: the repeat count (R-P2b), and "`verify.py` → PASS", which is reproducible only with the local `raw/`; on a clone it exits 1 (R-P2a).
+
+**[measured] claims I reproduced:**
+- 30/30 deterministic evals (both DBs)
+- 1,891 / 55 / 70, and 13 trusted + 11-09 degraded
+- the headline 30.6% vs 41.7%, −11.1 pp
+- 3.07 requests per search and 17.7 MB (quoted correctly)
+- `--rps 20` ≈ 9.8 req/s
+- "how is kelloggs doing?", "KELLOGGS", "mumbai", "chips" refused and "how is brawn doing?" answered: the README's [measured `29a583d`] list is accurate *as listed*, but see R-2 for nearby phrasings
+
+Not reproducible here (no key): every LLM-mode number. These are correctly tagged "reported, not rerun".
+
+**Still open:** line 3 "Status: DRAFT"; "[PENDING: reviewer re-check]" (this section answers it); chat logs (COORD-07).
+
+### R-4 Verdicts
+
+| Item | Verdict |
+|---|---|
+| P0-1 Part 1 deliverable | **CLOSED** |
+| P0-2 chat logs | open (out of scope; COORD-07) |
+| P0-3 README draft | open (draft banner and PENDING lines remain) |
+| P1-1 silent widening | **NOT CLOSED**: narrowed; 7 phrasings still widen or drop silently |
+| NEW R-P1a | **"bangalore" refused**: a regression introduced by the P1-1 fix (it worked at `0b9e6f9`) |
+| P1-2 / D-50 sign, direction, unbound % | **NOT CLOSED**: narrowed; post-number direction words, synonyms and unbound "90% of slots" still verify |
+| P1-3 scale and cost | **CLOSED** (new R-P2c on page size) |
+| P1-4 README claims | partly: "Signs and directions are checked" now overclaims (see P1-2) |
+| P1-5 ENDPOINTS, filename, `137cbae` | **CLOSED** |
+| D-49 competitor streaks | **CLOSED** |
+| P2-2 PROBE §3 stock claim | addressed by D-49 |
+| P2-8 test literals | **CLOSED** |
+| P2-9 eval blind spots | **PARTIAL** |
+| NEW R-P2a | `verify.py` crashes on a fresh clone |
+| NEW R-P2b | repeat-slot count 1,002 vs 1,006 |
+| NEW R-P2c | page-size and storage estimate ≈ 6× low |
+
+**Release recommendation: DO NOT SHIP today.** The blockers are the chat logs and the README draft banner.
+
+To reach **SHIP WITH NOTES**:
+1. Fix R-P1a (bangalore). It's a one-line regression on the brief's own city.
+2. Either widen P1-1 detection and the P1-2 direction window, or state their limits in the README.
+3. Fix R-P2a/R-P2c.
+
+Part 1 is now a credible, verifiable deliverable. Part 2's pipeline is unchanged and still passes everything in §6.
