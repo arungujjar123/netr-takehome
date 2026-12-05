@@ -77,27 +77,47 @@ A missing value reads "not measured" or "no value", never 0, and every number sh
 ## How we know the ask-box is right
 
 - **Tool use only.** The model can call nine analytics operations and nothing else: no SQL, no free text to the database. Out-of-scope arguments to an operation (an unknown city or brand, a date outside the data) return an error, and the answer says "we don't have data". Deltas come precomputed, so the model never does arithmetic (D-22).
-- **Unknown names are refused in any case.** The deterministic mode finds the brand, city and keyword the question names and matches them, case-insensitively, against what the data holds. An unknown one is refused with the list of what we track; the scope is never silently widened. **[measured, `29a583d`]** "how is kelloggs doing?", "how is KELLOGGS doing?", "how are we doing in mumbai?" and "how did we do on chips?" are all refused; "how is brawn doing?" answers for Brawn. (Before this fix, lowercase unknowns got Peakfuel's all-scope numbers marked verified: review P1-1.)
-- **Numeric verifier.** Every number in a model answer must match a number from that turn's tool results, at the precision shown. A % or pp next to a named metric must equal *that metric's* value (D-44). Numbers from the question can't justify a metric (D-34). A failed check returns the deterministic answer, marked unverified, with the offending numbers listed. Provider errors and 429s also fall back, with a visible note.
-- **Signs and directions are checked, partly (D-50; widening in progress, D-52).** A pp change written with a sign (+/−) or a direction word (up/rose/gained vs down/fell/lost) must match a change of that sign. A % that names only "visibility" or "share" must match a share metric. So "up 6.1 pp" against a 6.1 pp drop, and "Our visibility is 90%" against a 90.04% in-stock value, both fail and fall back. Before `29a583d` both passed: review P1-2. Re-verifying the 22 saved correct Gemini answers with the new rules rejects none of them [reported by frontend].
+- **Unknown names are refused, never widened (closed vocabulary, D-52).** Before anything is computed, and before any LLM call, every word of the question must be one of:
+  - a brand, city, store or keyword we track (any case, multi-word names matched first)
+  - a known synonym (Bangalore/BLR → Bengaluru, Poona → Pune)
+  - a date or period
+  - a number
+  - a word from a fixed list of question words
+
+  Anything else is refused by name: *"I don't recognise 'mumbai' … We track brands …; cities …; keywords …"*. This can over-refuse an unusual phrasing; it never answers a different question than the one asked.
+
+  **[measured by the coordinator, `d7e96b8`, no key]:**
+  - *Refused:* "kelloggs visibility this week", "Kelloggs share this week?", "show me nestle's numbers", "compare us with kelloggs", "Mumbai visibility this week?", "cold coffee numbers this week", and "how did we do in pune vs mumbai?" (no half answer for Pune).
+  - *Answered:* "how are we doing in bangalore?", "… in poona?", "how is brawn doing?", "where did we lose ground this week?", "what's out of stock?".
+
+  (Review P1-1: before `29a583d`, lowercase unknown names got Peakfuel's all-scope numbers marked verified. Our first fix still missed phrasings and broke "bangalore", review R-P1a.)
+- **Numeric verifier.** Every number in a model answer must match a number from that turn's tool results, at the precision shown. Numbers from the question can't justify a metric (D-34). A failed check returns the deterministic answer, marked unverified, with the offending numbers listed. Provider errors and 429s also fall back, with a visible note. On top of that, it's a **heuristic** with these rules (D-44, D-50, D-52):
+  - **Metric binding:** a % or pp with a metric name *in the same clause*, before or after the number, must equal that metric's display value. Recognised names: organic/sponsored share, presence, in-stock rate, including spellings like `in_stock_rate`, and brand + share.
+  - **Generic wording:** "share", "visibility", "slots", "first-screen", or a % with no metric name at all ("Peakfuel is at 90%"), binds to the share and presence metrics only.
+  - **Direction:** a pp change with a sign (+/−), or a direction word anywhere in its clause, must match a change of that sign. Direction words are matched by stem: up/rise/gain/increase/higher/surge/jump/climb/grow vs down/fall/drop/lose/decline/lower/dip/plunge/slump/shrink.
+
+  **[measured by the coordinator against a real envelope, protein bar −6.1 pp]:**
+  - *Verify:* "down 6.1 pp", "fell 6.1 pp", "a 6.1 pp drop".
+  - *Rejected:* "up 6.1 pp", "a 6.1 pp increase", "6.1 pp higher", "surged 6.1 pp", "climbed 6.1 pp", "(+6.1 pp)", "We hold 90% of the first-screen slots", "Peakfuel is at 90%", "Our visibility is 90%" (in-stock was 90.04%).
+
+  **Offline re-check [reported by frontend, `results/reverify_d7e96b8.json`]:** the saved Gemini answers from `29a583d` were re-verified with these rules. 28/28 previously accepted answers are still accepted, and the 2 earlier false rejections now pass.
 - **Coverage is enforced in code.** If the model leaves out the coverage statement, it is appended from the data (D-32, D-44).
-- **Evals: 30 questions**, including the brief's example and trick cases (unknown city, brand or keyword in lowercase and UPPERCASE, a date after the range, "combined visibility", the aliased store, a partially measured day, "since when did <brand> take our slots", prompt injection). Expected values come from independent SQL in the eval, and the subjects are found at run time (D-25).
-  - **[measured] Deterministic mode:** 30/30 on the real crawl and on the test fixture (`29a583d`, rerun by the coordinator).
-  - **Live LLM mode on the final code: 27/30** (Gemini `gemini-3.5-flash-lite`, `29a583d`, 2026-12-05). All 30 questions were answered, with no rate-limit skips. Raw line: `pass rate: 27/30 = 0.9 (skipped 0); LLM answers kept 28, rejected by the verifier 2`. Per-question results: `part2/askbox/evals/results/eval_report_llm.json`. Run by the frontend session with the account holder's key, so it can't be reproduced without a key; the coordinator checked the committed results file, not the live calls.
-    - **3 failures:**
-      - *gainer_city:* a real model error. In a Bengaluru answer Gemini quoted the all-city coverage "924 of 924"; the code then also appended the correct "504 of 504", so both appear.
-      - *store_lost_most:* the right store, named as "Whitefield" rather than "S04", with no drop figure. The eval requires the ID.
-      - *out_of_stock:* the right product, stores and date, named by store name rather than ID. The eval requires "S04" and "S05".
-    - **2 false rejections by our verifier** (*trick_alias*, *trick_partial_cell*): Gemini's numbers were correct, but the verifier misbound them (see Limitations). The deterministic answer was shown instead, which is correct, so the eval counts both as passes.
-  - **History, all measured before the stricter verifier (`29a583d`):**
+- **Evals: 30 questions**, including the brief's example and trick cases: an unknown city, brand or keyword in lowercase and UPPERCASE, a date after the range, "combined visibility", the aliased store, a partially measured day, "since when did <brand> take our slots", and prompt injection. Expected values come from independent SQL in the eval, and the subjects are found at run time (D-25). After seeing Gemini's `29a583d` answers, we let two questions accept a store's **name or ID**; earlier scores used ID only (D-54).
+  - **[measured] Deterministic mode:** 30/30 on the real crawl and on the test fixture (`d7e96b8`, rerun by the coordinator); 176 unit tests pass.
+  - **Live LLM mode on the final code: 29/30** (Gemini `gemini-3.5-flash-lite`, `d7e96b8`, 2026-12-05; one run, no rate-limit skips). Raw line: `pass rate: 29/30 = 0.967 (skipped 0); LLM answers kept 24, rejected by the verifier 0`. Run by the frontend session with the account holder's key, so it can't be reproduced without a key. The coordinator checked the committed results (`part2/askbox/evals/results/d7e96b8/`), not the live calls; that file's summary has no commit field, so the commit comes from its folder name and commit message. How the 30 break down:
+    - **24 answered by Gemini** and accepted by the verifier.
+    - **4 refused before any LLM call**, by the closed vocabulary (unknown city, brand, UPPERCASE brand, keyword). Correct, but they test our refusal, not Gemini.
+    - **2 shown as the deterministic answer** because Gemini returned an error (not a 429; the report doesn't record which) on *keyword_lost_most* and *who_took_top*. Correct, but not Gemini's answer.
+    - **1 failure, *city_week*:** Gemini asked the coverage tool, which has no city filter, and quoted all-city coverage (924/924) next to Bengaluru figures. This is a known limitation, not fixed by decision.
+  - **History, measured on earlier code:**
+    - **27/30** at `29a583d`, scored with the ID-only store rule. Its failures were 1 model scope error plus 2 stores named rather than given as IDs; 2 correct answers were falsely rejected.
     - **18/28** on the first run (`b2c8361`). The failures led to the D-44 fixes.
-    - **22/28** honest at `b21cc0c`. The eval of the time said 26/28; re-scoring the saved answers with the tightened scope check (D-45) gives 22/28.
+    - **22/28** honest at `b21cc0c`. The eval of the time said 26/28; re-scoring with the tightened scope check (D-45) gives 22/28.
     - **5/5** on the five questions broken by our own coverage bug, after the fix (`ab6eae7`).
 - **Limitations:**
-  - A number in a sentence that names no metric and states no direction is still only checked against the set of numbers in that turn's tool results.
-  - The verifier binds a number to the nearest metric name *before* it. So "…with 100.0% presence" (name after the number) and "in_stock_rate" written with an underscore are falsely rejected. This fails safe: the deterministic answer is shown instead, correct but less natural. Seen twice in the final run.
-  - The coverage tool has no city filter, so a model asking it for coverage gets all-city figures (the gainer_city failure).
-  - The eval SQL and the operations were written by the same session (D-39). The independent reviewer recomputed shares, weighting, alias exclusion, coverage, the headline and stock alerts with its own SQL, and they matched exactly (`docs/REVIEW_REPORT.md` §6.9).
+  - **Wording outside the rules.** A number in a clause that names no metric and states no direction is only checked against the set of numbers in that turn's tool results. A direction phrased outside the stem lists ("went the wrong way") isn't read. The rules are heuristics over English phrasing, not a proof.
+  - **No city filter on the coverage tool** (by decision). A model that calls it for a city question gets all-city coverage, which caused the *city_week* failure. The deterministic answer and the coverage addendum use the visibility tool's own city-scoped coverage, so only the LLM path is affected.
+  - **Same-session evals.** The eval SQL and the operations were written by the same session (D-39). The independent reviewer recomputed shares, weighting, alias exclusion, coverage, the headline and stock alerts with its own SQL, and they matched exactly (`docs/REVIEW_REPORT.md` §6.9).
 - **Providers:** one adapter module over stdlib `urllib`, for Gemini, Anthropic and OpenAI (D-30). **Only Gemini was tested live.** Anthropic and OpenAI are tested against mocked API responses only. Only the question, tool definitions and tool results are sent to a provider. Keys are never logged, and no Part 1 data is ever sent.
 
 ---
@@ -177,10 +197,12 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 | Review P1-1 | Deterministic ask-box entity matching | Matched unknown names only when Capitalised: "how is kelloggs doing?" got Peakfuel's numbers, marked verified | Independent review |
 | Review P1-2 | Numeric verifier | Compared absolute values, so "up 6.1 pp" verified against a 6.1 pp drop; an unbound "90%" matched an unrelated in-stock value | Independent review |
 | Review P2-2 | The coordinator's planning notes | Said the 3-day stock rule flags only P001; it also flags two competitor products, which are noise (D-49) | Independent review, own SQL |
+| Re-review R-P1a | Our own fix for P1-1 (slot regexes) | Refused "how are we doing in bangalore?" as an unknown city; other phrasings still widened silently | Independent re-review; replaced by a closed vocabulary (D-52) |
+| D-02 / D-52 | Our own verifier fixes | Read direction only before the number and bound a metric name only before it, so "a 6.1 pp increase" passed against a drop and "with 100.0% presence" was falsely rejected | Independent re-review; live run |
 
 **Independent review** (`docs/REVIEW_REPORT.md`, a separate session that wrote no code), each confirmed by execution:
 - the crawler, kill-and-restart (3 hard kills, 0 re-fetches, data identical to `serp()`), the Retry-After pause under real 429s (127 forced, 0 requests inside a Retry-After window), and the metrics recomputed with its own SQL: **pass**
-- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2), both fixed in `29a583d` with tests written to fail first. **[PENDING: reviewer re-check]**
+- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). The first fixes (`29a583d`) covered only the reported phrasings and broke "bangalore"; the re-review caught that, and `d7e96b8` replaced the approach (closed vocabulary; direction read on both sides of the number). **[PENDING: reviewer final check D-03]**
 - the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten with two separate budgets)
 
 **Disclosure (D-24).** During planning, one coordinator session decoded the mock's hidden scenario config to check probe findings. That was a mistake. Nothing in the product code, tests or fixtures reads it: an automated guard test enforces this. All detection is generic, and tests derive expectations at run time from the API, `serp()` and independent SQL. That session was replaced, and its log is included with the others. A claim it had written into the docs was corrected as an overclaim.
