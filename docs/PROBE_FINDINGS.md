@@ -46,7 +46,7 @@ Code must detect these generically and must **never hardcode** them.
 | Peakfuel organic first-screen share drops in **Bengaluru from about 2026-11-11** | City mean (unweighted): ~0.35–0.38 on Nov 1–10 → 0.30–0.34 on Nov 11–14. Pune is flat at ~0.37–0.42 | probe data |
 | **Brawn** sponsored-slot share rises in Bengaluru from about 2026-11-11 | Top sponsored brand's share ~0.21–0.27 before, 0.28–0.36 after | probe data |
 | Peakfuel **P001** out of stock in **S04 and S05**, 4 consecutive days ending 2026-11-14 | All its listings are OOS on each of those days | probe data |
-| Random OOS noise | Longest OOS streak across 528 (product, store) pairs: 0 → 254, 1 → 243, 2 → 28, 3 → 1, 4 → 2. **≥ 3 consecutive days ending on the latest day flags only P001 in S04/S05.** 2-day streaks are common noise, so show them at most as "watch" | probe data |
+| Random OOS noise | Longest OOS streak across 528 (product, store) pairs: 0 → 254, 1 → 243, 2 → 28, 3 → 1, 4 → 2. **≥ 3 consecutive days ending on the latest day flags only P001 in S04/S05 among Peakfuel products.** [Corrected 2026-12-05 after review P2-2: across all brands it also flags P047 (Brawn) at S05 and P180 (FitFolk) at S08, both 3-day streaks consistent with random noise. Handling: D-49.] 2-day streaks are common noise, so show them at most as "watch" | probe data |
 | The effect is stronger per keyword than at city level | Drill-down by keyword × city is needed | probe data |
 
 ## 4. Removed in the 2026-12-04 audit (D-24)

@@ -4,10 +4,13 @@
     python verify.py --csv output/har_parser_demo.csv --expect-groups 0 --har-dir <dir>
 
 Checks: exact D-29 header; expected keyword x locality groups present; positions 1..n
-contiguous per group; no duplicate (locality, keyword, position); repeated products
-reported; blanks per column reported; yes/no values; crawled_at has a UTC offset;
-amul_only.csv is exactly the Amul subset; N random rows re-derived from their raw file
-and item index. The re-derivation walks the raw JSON here, independently of parse.py.
+contiguous per group; no duplicate (locality, keyword, position); repeat slots reported
+(a row whose product+store_id already appeared earlier in the same list); blanks per
+column reported; yes/no values; crawled_at has a UTC offset; amul_only.csv is exactly the
+Amul subset; N random rows re-derived from their raw file and item index. The
+re-derivation walks the raw JSON here, independently of parse.py.
+raw/ is gitignored: when it is absent (fresh clone) that check prints [skip] and instead
+re-derives every row whose page is in the committed raw_samples/.
 Exit code 0 = all hard checks pass.
 """
 from __future__ import annotations
@@ -60,6 +63,14 @@ def load_response(raw_ref: str, root: Path, har_dir: Path | None) -> dict:
     return json.loads((root / raw_ref).read_text(encoding="utf-8"))["response"]
 
 
+def sample_path(raw_ref: str) -> str:
+    """raw/<slug>/<kw>/<page>.json -> raw_samples/<slug>__<kw>__p<page>.json (make_samples.py naming)."""
+    parts = Path(raw_ref).parts
+    if len(parts) == 4 and parts[0] == "raw":
+        return f"raw_samples/{parts[1]}__{parts[2]}__p{Path(parts[3]).stem}.json"
+    return raw_ref
+
+
 def expected_from_raw(pr: dict) -> dict:
     prod, var = pr.get("product") or {}, pr.get("productVariant") or {}
     price = pr.get("discountedSellingPrice", pr.get("sellingPrice"))
@@ -83,6 +94,7 @@ def main(argv=None) -> int:
     ap.add_argument("--samples", type=int, default=10)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--har-dir", default=None, help="needed when the trace points into HAR files")
+    ap.add_argument("--root", default=str(cfg.ROOT), help="folder holding raw/ and raw_samples/ (default: part1_zepto)")
     a = ap.parse_args(argv)
     path = Path(a.csv)
     trace_path = path.with_suffix(".trace.csv")
@@ -120,7 +132,7 @@ def main(argv=None) -> int:
         fails.append(f"{dup_pos} duplicate (locality, keyword, position)")
     print(f"[{'ok' if not bad_pos else 'FAIL'}] positions contiguous 1..n in every group")
     print(f"[{'ok' if not dup_pos else 'FAIL'}] duplicate (locality, keyword, position): {dup_pos}")
-    print(f"[info] same (product, store_id) twice in a group: {repeats}")
+    print(f"[info] repeat slots (row whose product+store_id already appeared earlier in the same list): {repeats}")
 
     blanks = {c: sum(1 for r in rows if r.get(c, "") == "") for c in cfg.CSV_HEADER}
     print("[info] blank cells per column: " + (", ".join(f"{c}={n}" for c, n in blanks.items() if n) or "none"))
@@ -158,25 +170,58 @@ def main(argv=None) -> int:
         _, trace = read_csv(trace_path)
         tmap = {(t["locality_slug"], t["keyword"], t["position"]): t for t in trace}
         slug_of = {v: k for k, v in cfg.LOCALITY_NAMES.items()}
-        rng = random.Random(a.seed)
-        sample = rng.sample(rows, min(a.samples, len(rows)))
-        matched = 0
-        for r in sample:
+        root = Path(a.root)
+        har_dir = Path(a.har_dir) if a.har_dir else None
+
+        def check_row(r, t, label):
+            pr = nth_product(load_response(t["raw_file"], root, har_dir), int(t["raw_index"]))
+            exp = expected_from_raw(pr)
+            diff = {k: (r[k], v) for k, v in exp.items() if r[k] != v}
+            if diff:
+                fails.append(f"row {r['keyword']}#{r['position']} differs from {label}: {diff}")
+            return not diff, diff
+
+        def trace_of(r):
             t = tmap.get((slug_of.get(r["locality"], r["locality"]), r["keyword"], r["position"]))
             if not t:
                 fails.append(f"no trace for {r['locality']}|{r['keyword']}|{r['position']}")
-                continue
-            pr = nth_product(load_response(t["raw_file"], cfg.ROOT, Path(a.har_dir) if a.har_dir else None),
-                             int(t["raw_index"]))
-            exp = expected_from_raw(pr)
-            diff = {k: (r[k], v) for k, v in exp.items() if r[k] != v}
-            status = "ok" if not diff else f"MISMATCH {diff}"
-            matched += not diff
-            if diff:
-                fails.append(f"row {r['keyword']}#{r['position']} differs from raw: {diff}")
-            print(f"   sample {r['locality'][:12]:12s} | {r['keyword']:13s} | pos {r['position']:>3s} -> "
-                  f"{t['raw_file']} [page {t['page']} item {t['raw_index']}]: {status}")
-        print(f"[{'ok' if matched == len(sample) else 'FAIL'}] {matched}/{len(sample)} random rows match raw")
+            return t
+
+        local_raw = [t["raw_file"] for t in trace if not t["raw_file"].startswith("har:")]
+        raw_present = not local_raw or all((root / f).exists() for f in set(local_raw))
+        if raw_present:
+            rng = random.Random(a.seed)
+            sample = rng.sample(rows, min(a.samples, len(rows)))
+            matched = 0
+            for r in sample:
+                t = trace_of(r)
+                if not t:
+                    continue
+                ok, diff = check_row(r, t, "raw")
+                matched += ok
+                print(f"   sample {r['locality'][:12]:12s} | {r['keyword']:13s} | pos {r['position']:>3s} -> "
+                      f"{t['raw_file']} [page {t['page']} item {t['raw_index']}]: {'ok' if ok else f'MISMATCH {diff}'}")
+            print(f"[{'ok' if matched == len(sample) else 'FAIL'}] {matched}/{len(sample)} random rows match raw")
+        else:
+            # fresh clone: raw/ is gitignored. Re-derive every row whose page is in raw_samples/.
+            print("[skip] raw files not present (gitignored); checked against raw_samples/ instead")
+            covered = matched = 0
+            for r in rows:
+                t = trace_of(r)
+                if not t:
+                    continue
+                sp = sample_path(t["raw_file"])
+                if not (root / sp).exists():
+                    continue
+                covered += 1
+                ok, _ = check_row(r, {**t, "raw_file": sp}, "raw_samples")
+                matched += ok
+            pages = len({sample_path(t["raw_file"]) for t in trace if (root / sample_path(t["raw_file"])).exists()})
+            if covered:
+                print(f"[{'ok' if matched == covered else 'FAIL'}] {matched}/{covered} rows covered by "
+                      f"raw_samples/ ({pages} pages) match their sample")
+            else:
+                print("[skip] no rows are covered by raw_samples/ either")
 
     print("\nRESULT:", "PASS" if not fails else "FAIL")
     for f in fails:

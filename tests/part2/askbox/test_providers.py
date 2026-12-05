@@ -44,11 +44,11 @@ class SelectionTest(unittest.TestCase):
 
 class GeminiTest(unittest.TestCase):
     def test_tool_round_trip_echoes_signature(self):
-        t = F.ScriptedTransport([F.gemini_call("visibility", {"start": "2026-11-14"}), F.gemini_text("Done 35.1%.")])
+        t = F.ScriptedTransport([F.gemini_call("visibility", {"start": "2026-01-08"}), F.gemini_text("Done 35.1%.")])
         c = P.make_conversation(settings("gemini"), "SYSTEM", TOOLS, transport=t)
         c.add_user("how did we do?")
         turn = c.step()
-        self.assertEqual([(x.id, x.name, x.args) for x in turn.calls], [("fc-1", "visibility", {"start": "2026-11-14"})])
+        self.assertEqual([(x.id, x.name, x.args) for x in turn.calls], [("fc-1", "visibility", {"start": "2026-01-08"})])
         c.add_tool_results([(turn.calls[0], json.dumps({"value": 1}), False)])
         turn2 = c.step()
         self.assertEqual(turn2.text, "Done 35.1%.")
@@ -76,7 +76,7 @@ class GeminiTest(unittest.TestCase):
 
 class AnthropicTest(unittest.TestCase):
     def test_tool_round_trip(self):
-        t = F.ScriptedTransport([F.anthropic_call("visibility", {"start": "2026-11-14"}), F.anthropic_text("ok")])
+        t = F.ScriptedTransport([F.anthropic_call("visibility", {"start": "2026-01-08"}), F.anthropic_text("ok")])
         c = P.make_conversation(settings("anthropic"), "SYSTEM", TOOLS, transport=t)
         c.add_user("q")
         turn = c.step()
@@ -109,11 +109,11 @@ class AnthropicTest(unittest.TestCase):
 
 class OpenAITest(unittest.TestCase):
     def test_responses_round_trip(self):
-        t = F.ScriptedTransport([F.openai_call("visibility", {"start": "2026-11-14"}), F.openai_text("fine")])
+        t = F.ScriptedTransport([F.openai_call("visibility", {"start": "2026-01-08"}), F.openai_text("fine")])
         c = P.make_conversation(settings("openai"), "SYSTEM", TOOLS, transport=t)
         c.add_user("q")
         turn = c.step()
-        self.assertEqual((turn.calls[0].id, turn.calls[0].args), ("call_1", {"start": "2026-11-14"}))
+        self.assertEqual((turn.calls[0].id, turn.calls[0].args), ("call_1", {"start": "2026-01-08"}))
         c.add_tool_results([(turn.calls[0], '{"v":2}', False)])
         self.assertEqual(c.step().text, "fine")
         r0, r1 = t.requests

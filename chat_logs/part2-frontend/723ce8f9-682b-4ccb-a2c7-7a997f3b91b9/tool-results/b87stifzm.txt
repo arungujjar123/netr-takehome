@@ -1,0 +1,236 @@
+# ARCHITECTURE
+
+## 1. Part 2 data flow
+```
+quickshelf_mock (HTTP, :8765)
+      │  GET /v1/stores, /v1/keywords, /v1/search (page 1..3)
+      ▼
+part2/collector  ── limiter (≤10 rps) → HTTP (12 s timeout) → validate → classify outcome
+      │                one SQLite transaction per attempt: fetch_log + raw_responses
+      │                (+ serp_pages + serp_rows + task done + next-page task, if accepted)
+      ▼
+data/quickshelf.db (SQLite, WAL)  ◄── part2/quality: query_coverage, store_aliases, day_trust, check_results
+      ▼
+part2/analytics  (allowlisted read ops, metric definitions, coverage envelope)
+      ├──► part2/dashboard  (stdlib http.server: JSON API + one static HTML page, vanilla JS, inline SVG)
+      └──► part2/askbox     (LLM picks op+args → ops execute → LLM writes → numeric verifier; fallback w/o key)
+```
+
+**Why this shape.** The evaluator runs it on a laptop, so there's nothing to install: the LLM is called over stdlib `urllib` (D-30). A single SQLite file is enough at about 6k pages. Transactions give us resumability almost for free. Storing raw evidence in the same transaction means a row can never exist without its raw response.
+
+## 2. QuickShelf server, verified behaviour
+Source: reading `quickshelf_mock.py`, plus a full probe crawl on 2026-12-04 (`docs/PROBE_FINDINGS.md`, every fact source-tagged). Nothing in this table comes from the hidden config (D-24).
+
+| # | Behaviour | Verified how | Rule |
+|---|---|---|---|
+| 1 | 12 stores (S01–S07 Bengaluru, S08–S12 Pune), 12 keywords, 14 days, ≤ 3 pages × 8 | API + probe | Enumerate from the API, never hardcode |
+| 2 | Global token bucket of 12 rps, burst 12. 429 with Retry-After 1–3 s | code + probe (1,816 × 429 with no limiter) | Client limiter ≤ 10 rps; obey Retry-After; 429 doesn't count as an attempt. `/v1/stores` and `/v1/keywords` are rate limited too (only `/health` is exempt), so reference fetches use the same limiter and retry |
+| 3 | Random 500 (~3% in code, ~2% observed) | code + probe | Retry with bounded backoff |
+| 4 | **200 without `total`** (~4% in code, ~3% observed) | code + probe | `soft_empty`, retry, never store |
+| 5 | **Persistent 502 on pages > 1** for one (day, set of stores) | probe: 2026-11-09, S01/S02/S04/S05/S06 | Small cap, then gave_up. The query is `partial` (first screen is still OK) |
+| 6 | One store's requests take 8 s 30% of the time | probe: S10 | 12 s timeout; doesn't block other workers |
+| 7 | Response `store_id` can differ from the request ("moved" path) | code path exists. **0 observed in the probe.** Whether it's enabled can't be known from readable code (the earlier "inactive in this config" claim came from the decoded config and was removed, D-24) | Check anyway: `store_mismatch` → suspicious. Tested with a fake server |
+| 8 | `total: 0` legitimately, for a keyword in a whole city | probe: matcha powder in all of Pune | `valid_empty` |
+| 9 | A store aliased to another (identical SERPs) | probe: S07 ≡ S03, 42/42 samples, same lat/lng | Quality detects it from the data and analytics counts it once |
+| 10 | Business events: a competitor ad push in one city from some date, and a Peakfuel SKU out of stock in some stores from some date | code (generic shape only) | **Must be detected from the data.** The `_BLOB` config is not decoded and nothing is hardcoded |
+| 11 | Positions 1 and 5 are sponsored in the code | code | Observed, not documented. Don't hardcode; the `sponsored` flag is the truth |
+
+Ground-truth totals for the supplied config (PROBE_FINDINGS §2; source: serp() ground truth + probe data; for humans checking evidence, never hardcoded in tests, D-25): 2,016 queries, 5,712 pages for a perfect crawl, 110 of them permanently 502 → 5,602 accepted. The 502 is deterministic; retrying it can't help.
+
+Assumptions that aren't verified, and are therefore not relied on: that the server stays deterministic across restarts (it is seeded, but `CHAOS` isn't); that page boundaries are stable (they are in the code, but we validate `total` across pages anyway).
+
+## 3. Crawler design (B)
+- **Planning**: `INSERT OR IGNORE` page-1 tasks for every store × keyword × day. This is idempotent.
+- **Workers**: a ThreadPoolExecutor (6 threads) sharing one token-bucket limiter. A single writer thread or lock serialises SQLite writes.
+- **Attempt caps**:
+  - transient (500, timeout, network, soft_empty): 6
+  - persistent-looking (502, store_mismatch, malformed): 3
+  - 429: not counted, but each one pauses the shared limiter for Retry-After (D-17); safety ceiling of 50 in a row.
+- **Days** come from the API doc's stated range (there is no days endpoint), as a CLI option `--days 2026-11-01:2026-11-14`. Recorded as an assumption. A preflight (D-28) checks that the first and last day are accepted and the days either side return 400, and stops with a clear message if not. Optional `--stores` / `--keywords` filters (default: all) serve the scoped kill test (D-27) and backfills.
+- **Progress**: one line every 5 s (done/pending/gave_up, req/s, 429 count).
+- **Resume**: on start, `in_flight → pending`, then process every `pending`. `gave_up` pages are only retried with `--retry-gave-up`.
+- **Graceful stop**: on SIGINT, finish in-flight requests and mark the run interrupted. SIGKILL is covered by the transactions.
+
+## 4. Ask-box design (C)
+1. A tool-use call with tools = the ops in INTERFACES §6 and a system prompt containing the metric definitions, the dataset's day range, and the rule "relative dates are anchored on D".
+2. Ops validate their arguments (`ScopeError` gives an honest "no data").
+3. The model writes the answer **only from the tool results**.
+4. **Numeric verifier**: extract every number from the answer. Each must match a number in that turn's tool results, within rounding. If any doesn't, return the deterministic templated answer and flag it.
+5. The UI shows the answer, a "how we got this" drawer (ops, args, scope, coverage, caveats, SQL) and the mode (llm or fallback).
+6. **Fallback with no key**: a rule-based parser (keyword, store, city, period and intent matched against `list_scope()`), the same ops, and a templated answer.
+7. **Providers (D-30)**: one adapter module, three providers (Gemini, Anthropic, OpenAI) behind the same tool-calling interface, picked by `NETR_LLM_PROVIDER` or the first key present (Gemini → Anthropic → OpenAI). Only crawl-derived analytics and the user's question are sent; never Part 1 data or secrets.
+
+How we know it's right: evals with expected values from independent SQL, cross-checked against `quickshelf_mock.serp()`; honesty cases; the verifier; and visible evidence.
+
+## 5. Part 1 design (A)
+HAR capture (by the human) → document the endpoints → `client.py` (session, location, search) → `collect.py` (3 × 10, polite delay, raw saved per request) → `parse.py` → CSV → `verify.py`. Secrets, cookies and HAR files are gitignored. Committed raw samples are redacted.
+# QuickShelf behaviour probe
+
+Every scenario fact carries a source tag:
+- `(source: probe data)`: observed in the throwaway probe crawl over HTTP on 2026-12-04 (8 threads, at most 8 attempts per page, every store × keyword × day, following `has_next`).
+- `(source: serp() ground truth)`: computed in-process from `quickshelf_mock.serp()`, which the hard rules allow as ground truth for tests.
+- `(source: mock code path)`: read from the readable code in `quickshelf_mock.py`. This tells us what *kinds* of behaviour exist, not their parameters.
+
+Nothing here may come from the hidden config. D-24 records the disclosed deviation and what this audit removed.
+
+**All IDs, dates and counts below describe the supplied config only.** They are expectations for humans checking evidence (handoffs, checklist, review). Test code derives its expectations at run time and never copies them from this file (INTERFACES §9, D-25).
+
+## 1. Server behaviour
+
+| Observation | Result | Source |
+|---|---|---|
+| Volume | 8,225 requests → 5,597 valid pages | probe data |
+| Rate limit | Global token bucket of 12 rps, burst 12; 429 with `Retry-After` 1–3 s. Applies to **every path except `/health`**, including `/v1/stores`, `/v1/keywords` and 404s. 1,816 × 429 with no client limiter → **limiter at about 10 req/s** | mock code path + probe data |
+| Random 500 | 3% per request in code; 183 (~2%) observed. A retry fixes them | mock code path + probe data |
+| **200 without `total` (soft-empty)** | 4% per request in code; 234 (~3%) observed. Body has `results: []`, `has_next: false`, no `total`. Can hit any page, including page 1 of a legitimately empty search; only the presence of `total` separates the two. A retry fixes them. **Never store as an empty search** | mock code path + probe data |
+| **Persistent 502** | Code: deterministic for one day × a set of stores, pages > 1 only, so retries can never help. Observed: **2026-11-09**, stores **S01, S02, S04, S05, S06**, pages 2–3; 8 retries never helped. Page 1 is fine, so those searches are first-screen-only | mock code path + probe data |
+| **store_id mismatch** ("moved" path) | The code path exists: the response echoes a different `store_id` for some day and stores. **0 observed** in 8,225 requests. Whether it is enabled in this config can't be known from readable code. Keep the check, since the evaluator may run another config | mock code path + probe data |
+| Legit empty (`total: 0`) | Code: a (keyword, city) pair can be empty. Observed: matcha powder in every Pune store (S08–S12), 14 days | mock code path + probe data |
+| Slow store | Code: one store sleeps 8 s on 30% of requests, **after** taking a rate-limit token; ThreadingHTTPServer keeps serving others meanwhile. Observed: only S10 (151 slow requests). A 12 s timeout works | mock code path + probe data |
+| Store alias | Code: `serp()` maps some store IDs onto another store. Observed: S07 identical to S03 on 42/42 sampled page-1s, same lat/lng | mock code path + probe data |
+| Sponsored slots | Positions 1 and 5 in code. Not documented: **don't hardcode**; the `sponsored` flag is the truth | mock code path |
+| Bad parameters | 400 for an unknown store/keyword, a day outside the range, or a page outside 1..3. This makes a days preflight possible (D-28) | mock code path |
+| Determinism | `serp()` is seeded, so content is identical across runs and restarts. Failures use an unseeded RNG, so they differ every run | mock code path |
+
+## 2. Ground-truth totals for the supplied config
+
+| Fact | Value | Source |
+|---|---|---|
+| Queries (store × keyword × day) | 12 × 12 × 14 = **2,016** | serp() ground truth |
+| Distribution of `total` | 0 → 70 queries, 6 → 98, 20 → 1,176, 24 → 672 | serp() ground truth |
+| Pages a perfect crawl fetches | **5,712** | serp() ground truth |
+| Pages permanently 502 | **110** = 5 stores × 11 keywords × pages 2–3 (matcha powder has `total` 6 in Bengaluru, so it has no page 2) → **5,602** accepted. The probe got 5,597: it lost 5 pages to its 8-attempt cap, so treat the probe as approximate | probe data (which day/stores) + serp() ground truth (page counts) |
+| Legit empty queries | 70 = matcha powder × 5 Pune stores × 14 days | serp() ground truth |
+| S03 ≡ S07 | identical on 168/168 queries | serp() ground truth |
+| **Alias false positive** | every pair of Pune stores is "identical" on its 14 empty matcha queries; on non-empty queries 0/154. **Alias detection must ignore empty results** (INTERFACES §4.5) | serp() ground truth |
+
+## 3. Business signals (expected findings, for tests/evals and the reviewer only)
+Code must detect these generically and must **never hardcode** them.
+
+| Signal | Evidence | Source |
+|---|---|---|
+| Peakfuel organic first-screen share drops in **Bengaluru from about 2026-11-11** | City mean (unweighted): ~0.35–0.38 on Nov 1–10 → 0.30–0.34 on Nov 11–14. Pune is flat at ~0.37–0.42 | probe data |
+| **Brawn** sponsored-slot share rises in Bengaluru from about 2026-11-11 | Top sponsored brand's share ~0.21–0.27 before, 0.28–0.36 after | probe data |
+| Peakfuel **P001** out of stock in **S04 and S05**, 4 consecutive days ending 2026-11-14 | All its listings are OOS on each of those days | probe data |
+| Random OOS noise | Longest OOS streak across 528 (product, store) pairs: 0 → 254, 1 → 243, 2 → 28, 3 → 1, 4 → 2. **≥ 3 consecutive days ending on the latest day flags only P001 in S04/S05.** 2-day streaks are common noise, so show them at most as "watch" | probe data |
+| The effect is stronger per keyword than at city level | Drill-down by keyword × city is needed | probe data |
+
+## 4. Removed in the 2026-12-04 audit (D-24)
+- "The moved path is inactive/disabled in this config" (twice here, once in ARCHITECTURE). This did **not** come from the decoded config: the planning session wrote it from the probe (0 mismatches observed) before any decode. It was an overclaim, since 0 observed doesn't prove the path is off. Reworded to "0 observed".
+- The per-keyword signal-strength row (§3). It was computed after the decode, so it isn't kept even with a warning. C-05 measures per-keyword effects from the real crawl.
+- The disclosure line pointing at D-16 is superseded by D-24.
+# MASTER PLAN: source of truth for task status
+
+Statuses: NOT_STARTED · IN_PROGRESS · BLOCKED · REVIEW_REQUIRED · COMPLETE.
+COMPLETE means the acceptance criteria were **executed and evidenced** (command plus output in PROGRESS.md).
+
+## 1. Understanding (one paragraph)
+There are two independent deliverables.
+
+**Part 1** collects real Zepto search results for one brand: 3 Bengaluru localities × 10 keywords. It has to come from Zepto's own endpoints called by our code. The output is a CSV, the code, raw responses and a half-page write-up.
+
+**Part 2** is a pipeline for Peakfuel over a deliberately unreliable mock: crawler → storage → trust checks → one morning page → ask-box. The evaluator will **kill and restart the crawler**, **run our README commands**, and **ask the ask-box their own questions**. Judgment ("the choices you make, and why") is weighted as much as the code.
+
+## 2. Sessions
+| Session name | Role | Worktree / branch |
+|---|---|---|
+| `netr-coordinator` | architecture, contract, integration, release | repo root / `main` + `integration` |
+| `netr-zepto` (A) | Part 1 | `../netr-part1` / `feature/part1-zepto` |
+| `netr-backend` (B) | collector, storage, quality | `../netr-part2-data` / `feature/part2-data-pipeline` |
+| `netr-frontend` (C) | analytics, dashboard, ask-box | `../netr-part2-ui` / `feature/part2-dashboard-askbox` |
+| `netr-review` (D) | independent audit, no code | `../netr-review` (detached at `integration`) |
+
+## 3. Tasks
+
+| ID | Objective | Owner | Allowed files | Depends on | Acceptance criteria | Required tests / evidence | Status |
+|---|---|---|---|---|---|---|---|
+| COORD-01 | Freeze the contract | Coord | `docs/*`, `part2/shared/{schema.sql,db.py,contracts.py,config.py}`, `.env.example` | – | INTERFACES.md complete. schema.sql applies on an empty database. Enums in contracts.py match INTERFACES. Tagged `contract-v1` | `python -c "import part2.shared.db as d; d.connect(':memory:')"` + `tests/integration/test_contract.py` | **COMPLETE** (evidence in PROGRESS, 2026-12-04) |
+| COORD-02 | Fixture database | Coord | `tests/fixtures/**` | COORD-01 | Builds `data/fixture.db` + `data/fixture_manifest.json` per INTERFACES §8. Injection cells picked by seeded RNG, no hardcoded IDs (D-26) | Script prints counts by `query_coverage.status`; all 6 present, including not_collected; `tests/integration/test_fixture.py` | **COMPLETE** (evidence in PROGRESS, 2026-12-04) |
+| COORD-03 | README skeleton and `.gitignore` | Coord | `README.md`, `.gitignore` | COORD-01 | Sections exist for every brief item | – | NOT_STARTED |
+| COORD-08 | Hidden-config guard test | Coord | `tests/integration/test_no_hidden_config.py` | COORD-01 | Fails if any file under `part2/` or `tests/` (except the guard itself) references `_BLOB`, `_cfg` or `_C[` | Run it green. Plant a file to show it fails, then delete the plant | **COMPLETE** (evidence in PROGRESS, 2026-12-04) |
+| A-01 | Endpoint discovery | **Human** + A | `part1_zepto/har/` (gitignored), `part1_zepto/ENDPOINTS.md` | – | Search, location/store-selection and auth/session requests identified, with the request and response shapes documented | A redacted sample request/response pair per endpoint | NOT_STARTED |
+| A-02 | Direct client and location setting | A | `part1_zepto/client.py` | A-01 | Our code sets the delivery location for each of the 3 addresses and gets the store_id from the platform | 1 keyword × 3 localities succeed. The raw JSON shows different stores/results | NOT_STARTED |
+| A-03 | Full collection and raw archive | A | `part1_zepto/collect.py`, `raw/` | A-02 | All 30 searches attempted. Each raw response saved with a timestamp. Paging/scroll handled. Polite rate | Coverage table: 30/30, or failures listed with the reason | NOT_STARTED |
+| A-04 | CSV and verification | A | `parse.py`, `verify.py`, `output/` | A-03 | Exact brief columns. Every CSV row traceable to a raw file and an index. `units available` only if the source exposes it, otherwise blank and documented | verify.py: row counts, duplicates, nulls, random rows matched to raw | NOT_STARTED |
+| A-05 | Half-page methodology | A | `part1_zepto/METHODOLOGY.md` | A-04 | How the data was collected and checked, what we ran into, what we couldn't get and why | – | NOT_STARTED |
+| B-01 | HTTP client, limiter, retry policy | B | `part2/collector/**` | COORD-01 | Global limiter ≤ 10 rps. Retry-After honoured. Bounded backoff with jitter. 12 s timeout. Every outcome from INTERFACES §4.1 classified. Reference endpoints use the same limiter and retry. Days preflight (D-28) | Unit tests with a fake server for 429/500/502/timeout/soft_empty/mismatch/malformed/valid_empty | NOT_STARTED |
+| B-02 | Task queue, resume, per-page transaction | B | `part2/collector/**`, `part2/storage/**` | B-01 | Page accepted + rows + raw + task state in **one transaction**. `in_flight` reset on start. Idempotent re-plan. SIGINT and SIGKILL safe | **Kill test** (`Popen.kill()`, D-20, D-27): kill the real crawler at 3 random points, restart, let it finish. Assert that every accepted page equals `serp()`, no `done` page was re-fetched (fetch_log), and there are no orphan rows. The scoped version (2 stores picked from the API at run time) runs in the default suite; the full-size version runs with `NETR_SLOW_TESTS=1`, output pasted in PROGRESS | NOT_STARTED |
+| B-03 | Full crawl | B | – | B-02 | Every expected page is `done` or `gave_up` with a reason. `status` CLI | Status output in the handoff. Automated (generic): every gave_up page failed only on persistent outcomes; every accepted page equals `serp()`. Human check for the supplied config (PROBE_FINDINGS §2): 5,712 planned, **5,602 done, 110 gave_up** (502), 70 `valid_empty` queries | NOT_STARTED |
+| B-04 | Quality checks | B | `part2/quality/**` | B-03, COORD-02 | Fills query_coverage (all 2,016), store_aliases (detected from the data), day_trust, check_results | Tests on the fixture: statuses equal the manifest's. On the real DB (generic, INTERFACES §9): alias groups equal those computed from `serp()` in the test, no false positives from empty-only matches; each day's verdict equals the §4.4 rule recomputed from query_coverage (a few partial queries can still be `trusted`; any suspicious query makes it at best `degraded`). Human check (supplied config): one alias, 2026-11-09 `degraded` | NOT_STARTED |
+| C-01 | Analytics ops | C | `part2/analytics/**` | COORD-02 | Every op in INTERFACES §6 with the envelope. Null with a reason, never 0. Aliases excluded | Tests: each metric recomputed with **independent SQL** in the test, compared on the fixture | NOT_STARTED |
+| C-02 | Dashboard | C | `part2/dashboard/**` | C-01 | One page. The headline message is readable in 30 s. Organic and sponsored separate. Keyword and store tables. Stock alerts. Competitors. Coverage banner. Unmeasured shown as "—" with a reason | Screenshot. An API test per endpoint. Partial-coverage day renders the warning | NOT_STARTED |
+| C-03 | Ask-box | C | `part2/askbox/**` | C-01 | LLM → allowlisted op(s) → answer with dates, scope, coverage, numbers. Numeric verifier. Deterministic fallback without a key. Provider adapter per D-30: Gemini (P0, live) and Anthropic (P0) behind one tool-calling interface; selection by env; keys from env; model names from official docs. A provider 429 or error degrades to the fallback answer, labelled | Unit test of the verifier. Fallback works with no key. Provider-selection tests. Anthropic adapter tested on mocked API responses. One live Gemini question with its real output in the handoff | NOT_STARTED |
+| C-04 | Ask-box evals | C | `part2/askbox/evals/**` | C-03 | 25–30 questions incl. trick ones (unknown city, out-of-range date, unmeasured, aliased store, "combined visibility", prompt injection). Expected values from independent SQL. Scenario subjects (which brand, store, day) are found by SQL at run time, not hardcoded (D-25) | `python -m part2.askbox.evals`: pass rate in fallback mode (default). LLM mode only with `NETR_LLM_EVALS=1` (Gemini, rate-limited, 429-tolerant), output recorded | NOT_STARTED |
+| C-05 | Switch to the real database | C | – | B-04, C-01..04 | Everything passes on `data/quickshelf.db` | Eval rerun output | NOT_STARTED |
+| C-06 | OpenAI adapter (P1) | C | `part2/askbox/**` (adapter module), its tests | C-03 | Same interface as the other two; selected per D-30 | Unit tests against mocked OpenAI responses; README states it wasn't tested live | NOT_STARTED |
+| COORD-04 | Integration | Coord | merges, `tests/integration/**` | B-04, C-05 | From a fresh clone, the README sequence works end to end | Integration test log | NOT_STARTED |
+| D-01 | Independent audit #1 | D | `docs/REVIEW_REPORT.md` | COORD-04 | Report per the reviewer prompt | Commands and outputs inside the report | NOT_STARTED |
+| COORD-05 | Fixes from the audit | Coord → owners | per owner | D-01 | Every P0/P1 fixed or explicitly accepted in DECISIONS | D re-verifies (D-02) | NOT_STARTED |
+| COORD-06 | Submission | Coord | `README.md`, packaging | all | Checklist in INTEGRATION_CHECKLIST all ticked | Fresh-clone run log | NOT_STARTED |
+| COORD-07 | Chat logs | Coord | `chat_logs/` | all sessions done | A transcript from every session (coordinator, A, B, C, D), secrets redacted | `ls chat_logs/`; a grep for tokens finds nothing | NOT_STARTED |
+
+## 4. Dependency graph
+```
+COORD-01 ─┬─► COORD-02 ─┬─► C-01 ─► C-02
+          │             │      └──► C-03 ─► C-04 ─┐
+          │             └──────────────► B-04 ◄───┼── B-03 ◄─ B-02 ◄─ B-01 ◄─ COORD-01
+          │                                       ▼
+          │                              C-05 ─► COORD-04 ─► D-01 ─► COORD-05 ─► COORD-06
+A-01 ─► A-02 ─► A-03 ─► A-04 ─► A-05 ──────────────────────────────────────────┘ (independent)
+```
+These are truly parallel after COORD-01/02: **A-* ‖ B-01..03 ‖ C-01..04**. COORD-03 and COORD-08 hang off COORD-01 and block nothing.
+
+## 5. Four-day schedule
+| Day | Coordinator | A (Zepto) | B (data) | C (UI/AI) | D |
+|---|---|---|---|---|---|
+| 1 | COORD-01, 02, 03, 08 by midday | **You do the HAR capture**, then A-01, A-02 | B-01, B-02 | C-01 on the fixture | – |
+| 2 | Track, answer interface questions | A-03, A-04 | B-02 kill test, B-03, B-04 | C-02, C-03 | – |
+| 3 | COORD-04 integration | A-05 | Fix integration issues | C-04, C-05, C-06 (P1) | **D-01 in the evening** |
+| 4 | COORD-05, 06, README, chat logs | Fixes | Fixes | Fixes | D-02 re-verify |
+
+## 6. Out of scope (we will not build these)
+- Docker, Postgres, Redis, queues, microservices, Kubernetes, auth, multi-user.
+- Free-form LLM-to-SQL. A chat history database. Streaming responses.
+- More than one page. A chart library or JS framework. A build step.
+- Forecasting or "AI insights" beyond the defined metrics.
+- A Part 2 scheduler/cron. The 40 × 150 × 4 design is **written** in the README, not built.
+- For Part 1: bypassing bot checks, account farming, or proxy rotation.
+# DECISIONS (append-only)
+
+Format: ID · date · decision · alternatives · why · who · blocks?
+"AI disagreement" entries feed the README section "where we disagreed with the AI's code".
+
+| ID | Decision | Alternatives | Rationale | Status |
+|---|---|---|---|---|
+| D-01 | Python 3.10+ stdlib + SQLite (WAL) + stdlib http.server + vanilla JS | FastAPI/React/Postgres | Zero install for the evaluator; SQLite transactions give us resume; the scale is small | **Decided** (you, 2026-12-04) |
+| D-02 | Raw responses stored in SQLite in the same transaction as the parsed rows; redacted samples exported to files for the submission | Files on disk | Atomic: no orphan rows and no orphan files after a hard kill | Proposed |
+| D-03 | Resume unit = page; state machine pending/in_flight/done/gave_up | Unit = query; checkpoint file | Finest granularity the API offers; the brief says "carry on from where it stopped" | Proposed |
+| D-04 | Persistent 502 → `partial` (first screen trusted, deep positions not measured) instead of failing the whole query | Treat as failed | Positions 1–8 are what the brand manager cares about; throwing away good page-1 data loses information | Proposed |
+| D-05 | S07 merged into S03 (detected from data, counted once) | Keep both; drop S07 | Same lat/lng and identical SERPs; keeping both double-weights Indiranagar | **Decided** (you, 2026-12-04) |
+| D-06 | Relative dates are anchored on the latest day in the data (2026-11-14), not the wall clock; answers always show absolute dates | Wall clock | The data is historical; "yesterday" by the wall clock would always be "no data" | Proposed |
+| D-07 | Part 1 brand: **Amul** (present across most of the 10 keywords). The CSV contains all products in the results (brand column), so share of shelf is computable | Only the chosen brand's rows | Competitive context is the point of the data | **Decided** (you, 2026-12-04) |
+| D-08 | LLM: Anthropic via `ANTHROPIC_API_KEY`, model from `NETR_LLM_MODEL`. Deterministic fallback with no key | Add an OpenAI adapter too | The brief says "with ours": unknown provider. An extra adapter costs ~1 h | **Decided** (you): Anthropic by default; OpenAI adapter P1. **Superseded by D-30** (2026-12-04) |
+| D-09 | Store weighting is equal across canonical stores; days equal | Weight by city size | No store-level demand data exists; stated as an assumption on the page | Proposed |
+| D-10 | Coverage display thresholds 0.8 / 0.5 | – | Simple and stated; reversible | Proposed |
+| D-11 | Persistent stock-out = a product × canonical store that is OOS in **all** its listings on ≥ 3 consecutive measured days **ending on the latest day** → alert. Exactly 2 days → "watch" | 1 day; 2 days | **Validated on probe data**: 2-day noise streaks occur 28× and 3-day 1× (not ending on the latest day); the rule flags only the real case (P001 in S04/S05) | Decided |
+| D-12 | The `_BLOB` config in the mock is not decoded; all scenario detection is generic. `serp()` is used only in tests and the fixture as ground truth | Decode it | Hardcoding would be visible and invalid; generic detection is the point | Decided |
+| D-13 | Tests use stdlib `unittest` | pytest | Zero install | Proposed |
+| D-14 | Detection of business events (competitor push, stock-out) is generic: period comparison at keyword × city/store level, plus the stock rule. Expected findings in PROBE_FINDINGS are used **only** in tests and evals | Hardcode | Generic detection is the point of the exercise | Decided |
+| D-15 | Coordinator review (2026-12-04): the drafts were written by this same planning session, so this review is self-review. The independent check is reviewer task D-01 (`docs/REVIEW_REPORT.md`) | – | Honesty about review independence | Noted |
+| D-16 | **Transparency:** in the second review the coordinator decoded the mock's config blob, to check the probe findings against the code. Product code, tests and the fixture never read it (D-12 still holds); tests use only `serp()`. The README says this | Don't mention it | The chat logs show it anyway. Saying it ourselves is better than being caught | **Superseded by D-24** |
+| D-17 | A 429's Retry-After pauses the **shared limiter** (all workers), not just the thread that got it | Per-thread sleep | The server's bucket is global; pausing one thread while five keep firing just causes more 429s | Decided |
+| D-18 | Alias detection ignores empty results and needs ≥ 20 non-empty shared queries (INTERFACES §4.5) | Compare everything | Verified: including empties makes all 5 Pune stores look like partial aliases | Decided |
+| D-19 | day_trust rule rewritten (INTERFACES §4.4): untrusted if first-screen coverage < 0.8; trusted needs first-screen **and** deep ≥ 0.98 | The draft's rule | The draft's `or` and its ordering marked 2026-11-09 `trusted` despite 5 stores' deep pages missing | Decided |
+| D-20 | Kill tests use `Popen.kill()`, so they run on Windows and POSIX | `os.kill(SIGKILL)` | We develop on Windows; the evaluator probably uses macOS/Linux | Decided |
+| D-21 | The ask-box calls the LLM with stdlib `urllib` (no SDK) | Official SDK | Keeps "no installs at all" true; the request shape is small. Reversible | **Decided** (you). urllib-only still holds; the provider part is **superseded by D-30** |
+| D-22 | Ops return deltas already computed (percentage points); the verifier's allowed-number sources are defined (INTERFACES §7.1) | Let the LLM subtract | LLM arithmetic is the most likely source of unverifiable numbers | Decided |
+| D-23 | Part 1 ships the full CSV (all products, brand column) **plus** a filtered `<brand>_only.csv` | Only one of them | The brief's wording is ambiguous; both are cheap and remove the ambiguity | **Decided** (you): full CSV + `amul_only.csv` |
+| D-24 | **Disclosed deviation:** during planning, a coordinator session decoded the mock's hidden config. Nothing in product code, tests or fixtures reads it; all detection is generic and verified against crawl data and `serp()`. The session was replaced to keep its context out of further work. Its log is included in `chat_logs/`. The 2026-12-04 audit source-tagged every scenario fact in PROBE_FINDINGS and deleted the per-keyword signal-strength row, which was computed after the decode. Correction: the claim "the moved path is inactive in this config" did **not** come from the decoded config. The planning session wrote it from the probe (0 mismatches observed) before any decode; it was an overclaim, now reworded to "0 observed" | Hide it | Hard rule 4. The logs show it anyway | Noted, README item |
+| D-25 | Tests and evals derive expectations at run time from the API, `serp()`, independent SQL and the fixture manifest; they never hardcode scenario store IDs, days, brands or products (INTERFACES §9). Concrete IDs stay in docs only as source-tagged human checks | Assert the known IDs directly | Hard rule 2. Tests that pass only on the supplied config would mislead us if the evaluator runs another one (R-14) | Decided |
+| D-26 | The fixture builder lives in `tests/fixtures/`, not `part2/shared/`. Injection cells come from a seeded RNG and are written to `data/fixture_manifest.json`. Natural cases (valid_empty, alias) are found, not injected | Hardcoded cells in product code | `serp()` is test-only ground truth; product packages must not import it | Decided |
+| D-27 | Kill test in two sizes. A scoped version (2 stores picked from the API at run time, all keywords and days) runs in the default suite. The full-size version runs with `NETR_SLOW_TESTS=1`, with output recorded at B-02 and COORD-04. Both compare against `serp()`, not against a second uninterrupted crawl | One full-size test always on | Two 10-minute crawls in the default suite would stop being run. Comparing against `serp()` is stronger and halves the time | Decided |
+| D-28 | Days preflight: before planning, request page 1 for the first and last configured day (expect non-400) and the day either side (expect 400). Stop with a clear message on a mismatch | Trust the doc blindly; brute-force discover days | No days endpoint exists. This costs 4 requests and catches a mismatch between the doc and the server | Decided (coordinator default, reversible) |
+| D-29 | Part 1 CSV header uses the brief's column names verbatim: `locality,keyword,position,product,brand,sponsored,price,in stock,units available,store_id,crawled_at`. `sponsored` and `in stock` are `yes`/`no` (the brief's "(yes/no)" describes the values, not the name); `units available` is blank when the platform doesn't expose it; `crawled_at` is ISO-8601 with offset. Readers must quote the column names that contain spaces | snake_case names (`in_stock`, `units_available`), the coordinator's first default | Matches the brief exactly, so an evaluator comparing headers sees no difference | **Decided** (you, 2026-12-04; changed from the snake_case default) |
+| D-30 | **LLM providers** (replaces the provider part of D-08/D-21). One small adapter module over stdlib `urllib` (no SDK) exposes the same tool-calling interface for three providers: **Gemini** (`GEMINI_API_KEY`), **Anthropic** (`ANTHROPIC_API_KEY`), **OpenAI** (`OPENAI_API_KEY`). Selection: `NETR_LLM_PROVIDER` if set; otherwise the first key found in the order Gemini → Anthropic → OpenAI; no key → deterministic fallback. Model from `NETR_LLM_MODEL`, else a per-provider default that C takes from each provider's **official docs** at implementation time (no guessing) and records here. Priority: Gemini P0 (our live test path), Anthropic P0, OpenAI P1 (Day 3, C-06). Anthropic and OpenAI are unit-tested against mocked API responses; the README says honestly that only Gemini was tested live. Evals run in fallback mode by default; an LLM-mode eval run is opt-in with `NETR_LLM_EVALS=1`, with a delay between calls (`NETR_LLM_EVAL_DELAY_S`) and graceful 429 handling (free-tier limits). **Never send Part 1 Zepto data or any secret to an LLM** | Anthropic only; an SDK per provider | You only have a free Gemini key; the evaluator brings their own key from an unknown provider. Three thin adapters behind one interface cover the likely cases without installs | **Decided** (you, 2026-12-04) |
+| D-31 | The COORD-08 guard checks text patterns **and** an allowlist of `quickshelf_mock` attributes (AST), and fails closed on unparseable `.py` files. **AI disagreement / defect found:** the first version silently skipped files `ast.parse` rejected. The manual plant test showed a BOM-prefixed file written by Windows PowerShell 5.1 passing the guard. Fixed by reading as `utf-8-sig` and failing closed; the self-test now plants a BOM file and an unparseable file | Text patterns only | The alias map and other scenario attributes aren't caught by name patterns; a guard that skips files it can't read gives false assurance | Decided |
+| D-32 | Day-trust wording corrected. Several docs (MASTER_PLAN B-04, B prompt, checklist, R-18) said "a day with any partial query isn't trusted", which contradicts the §4.4 thresholds (0.98), under which 1–2 partial queries out of 132 still give `trusted`. **§4.4 is the contract**; tests recompute the verdict with it. Found while building the fixture: 2026-11-06 has a partial and a failed query and is `trusted` (first-screen 0.992, deep 0.985) | Change §4.4 to "any partial → degraded" | §4.4 matches BACKGROUND's "trends more than exact counts": one missing deep page shouldn't demote a whole day. The real 502 day (deep ≈ 0.58) is still `degraded`. **Condition (you):** the page and the ask-box must still show per-metric coverage, so partial or failed queries stay visible even on a `trusted` day | **Decided** (you, 2026-12-04): keep 0.98 |

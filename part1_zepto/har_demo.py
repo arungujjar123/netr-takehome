@@ -82,7 +82,7 @@ def main(argv=None) -> int:
             rows, st = rows_for_cell(pages, name, q)
             end = pages[-1]["response"].get("hasReachedEnd")
             print(f"[{slug}] {q!r}: pages={st['pages']} reached_end={end} rows={st['rows']} "
-                  f"repeats_dropped={st['repeats_dropped']}")
+                  f"repeat_slots={st['repeat_slots']}")
             all_rows += rows
     out = cfg.OUTPUT_DIR / "har_parser_demo.csv"
     write_csv(out, all_rows, label=LABEL)

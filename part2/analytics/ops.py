@@ -911,17 +911,23 @@ class Ops:
                     streak.append(d)
                 else:
                     break
+            # D-49: an alert is an action for the brand manager, so only the default brand's products get one. A
+            # competitor's stock-out of >= 3 days is "watch", flagged as context (thresholds unchanged).
+            competitor = meta.get("brand") != DEFAULT_BRAND
             if len(streak) >= STOCKOUT_ALERT_DAYS:
-                level = "alert"
+                level = "watch" if competitor else "alert"
             elif len(streak) == STOCKOUT_WATCH_DAYS:
                 level = "watch"
             else:
                 continue
             kw = sorted(set().union(*(D.listing_keywords.get(((pid, s), d), set()) for d in streak)))
-            issues.append({"level": level, "product_id": pid, "title": meta.get("title"), "brand": meta.get("brand"),
-                           "store_id": s, "store_name": D.stores[s]["name"], "city": D.stores[s]["city"],
-                           "since": streak[-1], "last_observed": anchor, "streak_observed_days": len(streak),
-                           "keywords": kw})
+            item = {"level": level, "product_id": pid, "title": meta.get("title"), "brand": meta.get("brand"),
+                    "store_id": s, "store_name": D.stores[s]["name"], "city": D.stores[s]["city"],
+                    "since": streak[-1], "last_observed": anchor, "streak_observed_days": len(streak),
+                    "keywords": kw, "competitor": competitor}
+            if competitor:
+                item["note"] = "possibly noise; competitor stock is context, not an action"
+            issues.append(item)
         issues.sort(key=lambda i: (i["level"] != "alert", -i["streak_observed_days"], i["store_id"], i["product_id"]))
         value = {"brand": br or "all brands", "anchor_day": anchor,
                  "rule": f"out of stock in all its listings on each of >= {STOCKOUT_ALERT_DAYS} consecutive observed "

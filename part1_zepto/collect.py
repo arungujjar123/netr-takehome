@@ -44,6 +44,7 @@ def crawl_cell(client: ZeptoClient, slug: str, kw: str, store: dict) -> dict:
         shutil.move(str(d), str(old))
     d.mkdir(parents=True)
     intent = str(uuid.uuid4())
+    req_before = client.request_count
     pages, items, status, note = 0, 0, "complete", ""
     for page in range(cfg.MAX_PAGES):
         resp, body, meta = client.search(kw, page, intent)
@@ -66,7 +67,7 @@ def crawl_cell(client: ZeptoClient, slug: str, kw: str, store: dict) -> dict:
     else:
         status, note = "depth_cap", f"stopped at MAX_PAGES={cfg.MAX_PAGES} before hasReachedEnd"
     summary = {"locality": slug, "keyword": kw, "status": status, "note": note, "pages": pages,
-               "items": items, "finished_at": now_iso()}
+               "items": items, "requests": client.request_count - req_before, "finished_at": now_iso()}
     (d / "_cell.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return summary
 
@@ -115,7 +116,7 @@ def main(argv=None) -> int:
                     d.mkdir(parents=True, exist_ok=True)
                     (d / "_cell.json").write_text(json.dumps(s, indent=1), encoding="utf-8")
                 run["cells"].append(s)
-                print(f"  {kw:15s} {s['status']:13s} pages={s['pages']} items={s['items']} {s['note']}")
+                print(f"  {kw:15s} {s['status']:13s} pages={s['pages']} requests={s.get('requests')} items={s['items']} {s['note']}", flush=True)
     except ZeptoBlocked as ex:
         print(f"BLOCKED: {ex}. Stopping the run (no retry, per policy).")
         run["blocked"] = str(ex)

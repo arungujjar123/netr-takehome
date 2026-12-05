@@ -172,6 +172,12 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(r["mode"], "fallback")
         self.assertTrue(r["verified"])
         self.assertTrue(r["tool_calls"] and r["tool_calls"][0]["op"] == "visibility")
+        # P1-a through the page's own ask box: an unknown lowercase brand is refused, not answered for Peakfuel
+        brands = {b.lower() for b in self.get("/api/scope")["value"]["brands"]}
+        fake = next(b for b in ("kelloggs", "zorbix", "quillon") if b not in brands)
+        r = self.post("/api/ask", {"question": f"how is {fake} doing?"})
+        self.assertIn("don't have data", r["answer"])
+        self.assertNotIn("%", r["answer"])
         self.post("/api/ask", {"question": ""}, expect=400)
         self.post("/api/ask", b"not json", expect=400)
 

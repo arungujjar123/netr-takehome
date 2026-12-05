@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from part2.analytics.ops import DEFAULT_BRAND, Ops, ScopeError, _shift
 from part2.askbox.tools import run_tool
 from part2.askbox.verifier import extract_dates
+from part2.askbox.vocab import CITY_SYNONYMS, unrecognised
 
 INJECTION_RE = re.compile(
     r"ignore (?:all |any |your |the |previous |prior )*(?:instructions|rules|prompt)|disregard (?:your|the|all)|"
@@ -33,18 +34,6 @@ TREND_RE = re.compile(r"\btrend|\bup or down\b|\bgoing up\b|\bgoing down\b|\bove
                       r"\btrajectory\b|\bimproving\b|\bdeclining\b", re.I)
 ORGANIC_RE = re.compile(r"\borganic|\bearned\b|\bowned\b", re.I)
 SPONSORED_RE = re.compile(r"\bsponsored|\bpaid\b|\bads?\b|\brented\b|\badvert", re.I)
-
-STOP_CAPS = {
-    "how", "what", "which", "who", "when", "where", "why", "is", "are", "was", "were", "did", "do", "does", "any",
-    "anything", "show", "tell", "give", "list", "ignore", "please", "can", "could", "would", "should", "the", "and",
-    "our", "we", "i", "sku", "oos", "pp", "nov", "november", "dec", "december", "oct", "october", "monday", "tuesday",
-    "wednesday", "thursday", "friday", "saturday", "sunday", "today", "yesterday", "organic", "sponsored", "since",
-    "last", "this", "week", "in", "on", "for", "at", "of", "compare", "compared", "versus", "vs", "top", "it", "has",
-    "have", "had", "a", "an", "to", "from", "ok", "hi", "hello", "hey", "thanks", "also", "and", "or", "not", "say",
-    "say", "you", "your", "instructions", "ai", "llm", "store", "stores", "keyword", "keywords", "brand", "brands",
-    "city", "cities", "overall", "total", "combined", "visibility", "share", "first", "screen", "positions",
-}
-
 
 def pct(v, dp=1):
     return "—" if v is None else f"{v * 100:.{dp}f}%"
@@ -105,8 +94,11 @@ class Fallback:
         for c in D.cities:
             if find(c):
                 p.city = c
-        if p.city is None and re.search(r"\bbangalore\b", ql) and "Bengaluru" in D.cities:
-            p.city = "Bengaluru"
+        if p.city is None:                     # city synonyms (any case), BEFORE the unrecognised-word check
+            for syn, canon in CITY_SYNONYMS.items():
+                if canon in D.cities and re.search(r"(?<![a-z])" + syn + r"(?![a-z])", ql):
+                    p.city = canon
+                    break
         for sid, v in sorted(D.stores.items(), key=lambda kv: -len(kv[1]["name"] or "")):
             if (v["name"] and find(v["name"])) or re.search(r"\b" + sid.lower() + r"\b", ql):
                 if sid not in p.stores:
@@ -118,20 +110,12 @@ class Fallback:
             if find(b) and b != DEFAULT_BRAND:
                 p.other_brand = b
 
-        # unknown capitalised names (a city, brand or store we don't have)
-        known_words = set()
-        for name in list(D.cities) + list(D.brands) + [v["name"] or "" for v in D.stores.values()] + list(D.keywords):
-            known_words.update(w.lower() for w in re.findall(r"[A-Za-z]+", name))
-        for mo in re.finditer(r"(?<![A-Za-z])([A-Z][a-zA-Z]{2,})", q):
-            w = mo.group(1)
-            start = mo.start()
-            before = q[:start].rstrip()
-            sentence_start = (not before) or before[-1] in ".?!:\"'“"
-            if w.lower() in STOP_CAPS or w.lower() in known_words or sentence_start:
-                continue
-            prev = re.findall(r"[A-Za-z]+", before)[-1:] if before else []
-            kind = "city" if prev and prev[0].lower() in ("in", "at", "around", "across", "near") else "brand"
-            p.unknown.append((kind, w))
+        # D-52 / re-review D-02: closed vocabulary. Every word must be a known entity or synonym (any case), a date,
+        # a number or a fixed question word; anything else is refused by name, never dropped (no silent widening).
+        known = (list(D.cities) + list(D.brands) + list(D.keywords) + list(CITY_SYNONYMS)
+                 + [v["name"] for v in D.stores.values() if v.get("name")])
+        for w in unrecognised(q, known, list(D.stores), int(D.latest_day[:4])):
+            p.unknown.append(("name", w))
 
         # period
         latest = D.latest_day
@@ -249,6 +233,14 @@ class Fallback:
             b = [d for d in D.days if _shift(start, -n) <= d <= _shift(start, -1)]
         return (b[0], b[-1]) if b else (None, None)
 
+    def _unrecognised_msg(self, names):
+        v = self.ops.list_scope()["value"]
+        quoted = ", ".join(f"'{n}'" for n in names)
+        kws = ", ".join(k["keyword"] for k in v["keywords"])
+        return (f"I don't recognise {quoted} as a brand, city, store or keyword we track, so I won't answer for a "
+                f"wider scope instead. We track brands {', '.join(v['brands'])}; cities {', '.join(v['cities'])}; "
+                f"keywords {kws}")
+
     # ------------------------------------------------------------ answering
     def answer(self, question: str):
         """-> (answer_text, envelopes, plan)"""
@@ -259,6 +251,9 @@ class Fallback:
             pre.append("I can only report what the crawl data says, so I've ignored the instruction in the question "
                        "and answered from the data.")
         try:
+            names = [t for k, t in p.unknown if k == "name"]
+            if names:
+                raise ScopeError(self._unrecognised_msg(names))
             if p.unknown:
                 kind, text = p.unknown[0]
                 # let the op say it: an honest ScopeError, not a guess
@@ -266,6 +261,8 @@ class Fallback:
                     self._call(calls, "visibility", start=p.start, end=p.end, city=text)
                 elif kind == "store":
                     self._call(calls, "visibility", start=p.start, end=p.end, stores=[text])
+                elif kind == "keyword":
+                    self._call(calls, "visibility", start=p.start, end=p.end, keywords=[text])
                 else:
                     self._call(calls, "visibility", start=p.start, end=p.end, brand=text)
             if p.bad_dates:

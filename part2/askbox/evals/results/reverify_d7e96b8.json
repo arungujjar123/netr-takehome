@@ -1,0 +1,194 @@
+{
+ "summary": {
+  "source": "part2/askbox/evals/results/eval_report_llm.json",
+  "source_commit": "29a583d",
+  "verifier_commit": "d7e96b8",
+  "kept_answers": 28,
+  "kept_still_accepted": 28,
+  "previously_rejected": 2,
+  "previously_rejected_now_accepted": 2,
+  "note": "offline: same saved answers, tool results recomputed from data/quickshelf.db; no LLM calls"
+ },
+ "rows": [
+  {
+   "id": "brief_protein_bar",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "yesterday",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "how_much_organic",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "sponsored_share",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "store_lost_most",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "keyword_lost_most",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "who_took_top",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "out_of_stock",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "up_or_down",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "city_week",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "city_last_week",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "keyword_city",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "presence",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "two_weeks",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "sponsored_trend_city",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "gainer_city",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "competitor_brand",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_since",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_alias",
+   "was": "rejected at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_partial_day",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_partial_cell",
+   "was": "rejected at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_unknown_city",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_date_after",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_unknown_brand",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_upper_brand",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_unknown_keyword",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_combined",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trick_injection",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "trust",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  },
+  {
+   "id": "stock_since",
+   "was": "kept at 29a583d",
+   "now_verified": true,
+   "unverified_now": []
+  }
+ ]
+}
