@@ -84,7 +84,9 @@ A missing value reads "not measured" or "no value", never 0, and every number sh
   - a number
   - a word from a fixed list of question words
 
-  Anything else is refused by name: *"I don't recognise 'mumbai' … We track brands …; cities …; keywords …"*. This can over-refuse an unusual phrasing; it never answers a different question than the one asked.
+  Anything else is refused by name: *"I don't recognise 'mumbai' … We track brands …; cities …; keywords …"*. The guard runs before the LLM too, so it applies in both modes. Two known costs, found by the independent final check (`docs/REVIEW_REPORT.md`, D-03):
+  - **It over-refuses common brand-manager jargon.** These are refused: share of shelf, share of voice, SOV, WoW, "did we lose more than 5 pp anywhere?", "summary for my boss", "any red flags", underperforming, outbidding, bid, ad budget/spend, prices, Q4. The user has to rephrase in plainer words.
+  - **It can still widen in one narrow case.** A brand name that is also an ordinary question word ("how is Total doing?", "how is Top doing?", "how did Best do on oats?") isn't recognised as a brand, and the answer is about Peakfuel with no note.
 
   **[measured by the coordinator, `d7e96b8`, no key]:**
   - *Refused:* "kelloggs visibility this week", "Kelloggs share this week?", "show me nestle's numbers", "compare us with kelloggs", "Mumbai visibility this week?", "cold coffee numbers this week", and "how did we do in pune vs mumbai?" (no half answer for Pune).
@@ -115,7 +117,8 @@ A missing value reads "not measured" or "no value", never 0, and every number sh
     - **22/28** honest at `b21cc0c`. The eval of the time said 26/28; re-scoring with the tightened scope check (D-45) gives 22/28.
     - **5/5** on the five questions broken by our own coverage bug, after the fix (`ab6eae7`).
 - **Limitations:**
-  - **Wording outside the rules.** A number in a clause that names no metric and states no direction is only checked against the set of numbers in that turn's tool results. A direction phrased outside the stem lists ("went the wrong way") isn't read. The rules are heuristics over English phrasing, not a proof.
+  - **Wording outside the rules.** A number in a clause that names no metric and states no direction is only checked against the set of numbers in that turn's tool results. Directions phrased outside the stem lists aren't read: the final check found that "strengthened by", "got better by" and "rose 6.1 points" ("points" isn't parsed as pp) verify against a drop, and "90 per cent" isn't parsed as a %. "went from 41.7% to 35.7%" is falsely rejected (safely: the deterministic answer is shown). The rules are heuristics over English phrasing, not a proof: in the final check, 27 of 32 adversarial cases were judged correctly.
+  - **"what changed vs last week?"** answers for last week with no comparison, rather than this week vs last.
   - **No city filter on the coverage tool** (by decision). A model that calls it for a city question gets all-city coverage, which caused the *city_week* failure. The deterministic answer and the coverage addendum use the visibility tool's own city-scoped coverage, so only the LLM path is affected.
   - **Same-session evals.** The eval SQL and the operations were written by the same session (D-39). The independent reviewer recomputed shares, weighting, alias exclusion, coverage, the headline and stock alerts with its own SQL, and they matched exactly (`docs/REVIEW_REPORT.md` §6.9).
 - **Providers:** one adapter module over stdlib `urllib`, for Gemini, Anthropic and OpenAI (D-30). **Only Gemini was tested live.** Anthropic and OpenAI are tested against mocked API responses only. Only the question, tool definitions and tool results are sent to a provider. Keys are never logged, and no Part 1 data is ever sent.
@@ -202,7 +205,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 **Independent review** (`docs/REVIEW_REPORT.md`, a separate session that wrote no code), each confirmed by execution:
 - the crawler, kill-and-restart (3 hard kills, 0 re-fetches, data identical to `serp()`), the Retry-After pause under real 429s (127 forced, 0 requests inside a Retry-After window), and the metrics recomputed with its own SQL: **pass**
-- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). The first fixes (`29a583d`) covered only the reported phrasings and broke "bangalore"; the re-review caught that, and `d7e96b8` replaced the approach (closed vocabulary; direction read on both sides of the number). Final check: `docs/REVIEW_REPORT.md`, "Final check D-03".
+- two ask-box gaps the AI-written code and our own evals missed: silent widening of unknown lowercase names (P1-1) and an unsigned verifier (P1-2). The first fixes (`29a583d`) covered only the reported phrasings and broke "bangalore"; the re-review caught that, and `d7e96b8` replaced the approach (closed vocabulary; direction read on both sides of the number). Final check (`docs/REVIEW_REPORT.md`, "Final check D-03"): **SHIP WITH NOTES** once the chat logs are in; no P0 or P1 open. The notes are the over-refusals, the one residual widening and the verifier phrasings listed under Limitations above.
 - the scale section above, which first assumed 10 rps on the real platform (P1-3; rewritten with two separate budgets)
 
 **Disclosure (D-24).** During planning, one coordinator session decoded the mock's hidden scenario config to check probe findings. That was a mistake. Nothing in the product code, tests or fixtures reads it: an automated guard test enforces this. All detection is generic, and tests derive expectations at run time from the API, `serp()` and independent SQL. That session was replaced, and its log is included with the others. A claim it had written into the docs was corrected as an overclaim.

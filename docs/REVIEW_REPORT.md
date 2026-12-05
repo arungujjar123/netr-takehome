@@ -647,3 +647,185 @@ To reach **SHIP WITH NOTES**:
 3. Fix R-P2a/R-P2c.
 
 Part 1 is now a credible, verifiable deliverable. Part 2's pipeline is unchanged and still passes everything in §6.
+
+---
+
+## Final check D-03 (2026-12-05, `origin/integration` @ `ac94939`)
+
+Scope: only the D-02 items, plus the README banner check. The sections above are unchanged.
+
+Setup:
+- Code and results were run on a fresh clone at `6d51a84`. `ac94939` changes only `README.md` (4 lines) and `docs/PROGRESS.md`; confirmed with `git diff --stat 6d51a84 ac94939`. The README was checked at `ac94939`.
+- No key, no `.env`, no HAR, no screenshot. Real crawl DB as in D-02.
+
+### F-0 Suite (no key)
+```
+$ python -m unittest discover -s tests -t .
+Ran 176 tests in 155.434s
+OK (skipped=1)
+$ python -m part2.askbox.evals --db data/quickshelf.db   → pass rate: 30/30 = 1.0  (skipped 0)
+$ python -m part2.askbox.evals --db data/fixture.db      → pass rate: 30/30 = 1.0  (skipped 0)
+$ (part1_zepto) python -m unittest discover -s tests     → Ran 10 tests … OK
+```
+
+### F-1 R-P1a city synonyms: **CLOSED**
+CLI, no key (`askbox_d03.py`). Every one of these called `visibility` with the right canonical city and answered:
+```
+how are we doing in bangalore? / BANGALORE? / Bangalore? / BLR? / Bengalooru?  → city=Bengaluru, "organic first-screen share 33.0% (−4.3 pp …)"
+blr visibility this week                                                        → city=Bengaluru
+how did we do in poona? / POONA sponsored share last week                       → city=Pune
+```
+
+### F-2 P1-1 closed vocabulary (`vocab.py`): **CLOSED**, with one residual P2 and an over-refusal list
+
+**Unknown names, refused correctly:**
+- Every D-02 widening case is now refused by name, with no tool call except `list_scope`:
+  - "kelloggs visibility this week"
+  - "compare us with kelloggs"
+  - "show me nestle's numbers"
+  - "Mumbai visibility this week?"
+  - "cold coffee numbers this week"
+  - "is nestle beating us?"
+  - "…protein bar in pune vs mumbai?" (refused, with no half answer for Pune)
+- New attempts, also refused:
+  - "how did we do on protein?" and "…on bars?" (part of a tracked keyword)
+  - "how is Peakfuel Lite doing?" (a known brand plus an unknown suffix: refuses 'Lite')
+  - "…in the delhi ncr region?"
+  - "how are we doing on zepto?"
+- "how are we doing at S99?": the store op refuses it.
+
+**F-P2a (residual, new): a brand name that is an ordinary vocabulary word still widens.** These answer with Peakfuel's numbers, with no note:
+```
+how is Total doing?          → visibility(brand=Peakfuel)  "Peakfuel, all keywords, all stores … 34.8%"
+how is Lead doing this week? → visibility(brand=Peakfuel)
+how did Best do on oats?     → visibility(keywords=[oats], brand=Peakfuel)
+how is Top doing?            → visibility(brand=Peakfuel)
+```
+"total", "lead", "best" and "top" are in `WORDS`, so they're never flagged. Real brands like this exist (e.g. a yogurt line called "Total"). The impact is narrow.
+
+Fix: in the "how is/did X do(ing)" subject slot, treat a capitalised `WORDS` token that isn't a known brand as unrecognised. Or list this case under the README's limitations.
+
+**Over-refusals: ordinary brand-manager questions now refused.** Requested list, all real output (`I don't recognise '…'`):
+
+| Question | Refused word(s) |
+|---|---|
+| what's our share of shelf on protein bar? | shelf |
+| what's our share of voice this week? | voice |
+| how's our SOV on oats? | SOV |
+| WoW change in organic share? | WoW |
+| did we lose more than 5 pp anywhere? | **pp**, anywhere |
+| how are we doing on QuickShelf? | QuickShelf (the platform itself) |
+| give me a quick summary for my boss | boss |
+| any red flags this week? | red, flags |
+| which stores are underperforming? | underperforming |
+| is Brawn outbidding us on protein bar? | outbidding |
+| which keywords should we bid on? | bid |
+| where should we spend more ad budget? | spend, budget |
+| what are our prices like? | prices (no price op; a refusal is fair, the wording "brand, city, store or keyword" isn't) |
+| how did we do in Q4? | Q4 |
+
+Answered correctly in the same run:
+- what's our average rank on oats?
+- are we in the top 8 for granola?
+- how many out of stock SKUs do we have?
+- how did our protein bars do in Bengaluru?
+- what's our share on the first screen in Pune?
+- why did our organic share drop?
+
+The cost is higher than it looks:
+- The guard runs **before the LLM** (`agent.py:124-131`), so with a key these questions never reach Gemini either. That matters for "share of shelf", "SOV", "WoW" and "pp", which are the brand manager's own vocabulary and the app's own unit.
+- Cheap fix: add `shelf voice sov wow pp anywhere quickshelf flags red underperforming` to `WORDS`. These are metric jargon and filler, not entity names.
+
+Minor F-P2b: "what changed vs last week?" answers *last week* with "no comparison", not this week vs last.
+
+### F-3 P1-2 verifier: **CLOSED**, residual P2
+
+The README's examples (real envelope: `visibility(this week, protein bar)` organic 35.7% / −6.06 pp; in-stock 0.8874 vs baseline 0.9004):
+```
+verified | …is down 6.1 pp. / …fell 6.1 pp. / …saw a 6.1 pp drop.
+rejected | …is up 6.1 pp. / …saw a 6.1 pp increase. / …is 6.1 pp higher. / …surged 6.1 pp. / …climbed 6.1 pp. / …35.7% (+6.1 pp).
+rejected | We hold 90% of the first-screen slots. / Peakfuel is at 90%. / Our visibility is 90%.
+```
+My D-02 cases plus new ones: 32 cases, 27 as expected.
+```
+OK rejected  a 6.1 pp increase (after) / 6.1 pp higher (after) / improved / surged / We were up 6.1 pp
+OK rejected  Brawn dipped / plunged / slumped / a 42.9 pp drop        OK verified Brawn gained 42.9 (truth)
+OK rejected  Our visibility is 90% / We hold 90% of slots / Peakfuel is at 90% / ranks 90% of the time
+OK verified  metric AFTER number: 35.7% of organic first-screen slots (truth)
+OK rejected  metric AFTER, wrong: 90% organic; underscore organic_share 90%; "share of protein bar searches is 90%"
+OK verified  underscore in_stock_rate 90% (truth, baseline 90.04%)
+OK rejected  "rose 6.1 percentage points"; "+6.1 pp"; "did not fall; it rose 6.1 pp"; swapped "from 35.7% to 41.7%"
+OK rejected  presence 90% after the number
+XX verified  "strengthened by 6.1 pp"            (stem not listed; truth is a fall)
+XX verified  "got better by 6.1 pp"              (better/worse not in the direction lists)
+XX verified  "rose 6.1 points"                   ("points" isn't parsed as pp, so the number is only set-checked)
+XX verified  "Sponsored share … is 90 per cent"  ("per cent" isn't parsed as %)
+XX rejected  "went from 41.7% to 35.7%" (truth)  (the baseline isn't a candidate: a false rejection, safe, falls back)
+```
+- All 11 D-02 cases are fixed except "strengthened by".
+- The residuals are rarer phrasings. The README's limitations line ("A direction phrased outside the stem lists … isn't read; heuristics") covers them in spirit. Worth adding "points" / "per cent" to the unit regex and better/worse to the stems.
+- The false rejection is safe: it falls back to the deterministic answer, marked unverified.
+
+### F-4 R-P2a / R-P2b Part 1: **CLOSED**
+Fresh clone, no `raw/`:
+```
+$ ls raw  → ls: cannot access 'raw': No such file or directory
+$ python verify.py --seed 20261205
+…
+[info] repeat slots (row whose product+store_id already appeared earlier in the same list): 1006
+…
+[skip] raw files not present (gitignored); checked against raw_samples/ instead
+[ok] 91/91 rows covered by raw_samples/ (4 pages) match their sample
+
+RESULT: PASS
+exit=0
+```
+The README (line 238) and RUN_LOG (line 68) now say **1,006 / 865**, and RUN_LOG explains the old 1,002 / 864 (counted by variant_id). Both match my D-02 count.
+
+### F-5 R-P2c storage: **CLOSED**
+- Compact JSON of the 3 committed page-0 samples: 307,520 / 419,031 / 478,647 bytes. My gzip -6 sizes are 31,158 / 42,764 / 48,026 bytes, which matches the README's "30–47 KB gzipped".
+- ≈ 400 KB × 24,000 ≈ 9.6 GB/day (≈ 290 GB per 30 days); ≈ 40 KB × 24,000 ≈ 0.96 GB/day gzipped.
+- The $2–3/month and $15–30/month figures follow from the stated, tagged [assumed] $0.05–0.10/GB-month.
+- The correction from 65 KB is disclosed.
+
+### F-6 README ask-box section vs code and `results/d7e96b8/`: **CLOSED** (claims accurate), with one wording note
+- "nine analytics operations": `tools.py` defines 9 (list_scope, visibility, compare_periods, top_changes, competitors, slot_changes, stock_issues, daily_series, coverage). ✔
+- Closed vocabulary runs "before any LLM call": `agent.py:124-131`. ✔ The [measured] refused/answered lists reproduce exactly (F-1, F-2; "where did we lose ground this week?", "what's out of stock?" and "how is brawn doing?" answer). ✔
+- Verifier rules and examples reproduce (F-3). ✔ The Limitations bullet discloses heuristics.
+- `d7e96b8/eval_report_llm.json`:
+  - summary `{passed: 29, questions: 30, skipped: 0, llm_answers_kept: 24, llm_answers_rejected_by_verifier: 0}`
+  - statuses `pass 29, fail 1` = `city_week` ["coverage of the wrong scope [(924, 924)]"]
+  - mode breakdown: 24 `llm`; 4 `fallback` with "refused without calling the LLM" (trick_unknown_city / unknown_brand / upper_brand / unknown_keyword); 2 `fallback` with "gemini returned an error" (keyword_lost_most, who_took_top)
+  - This matches the README's 24 / 4 / 2 / 1. ✔ The summary indeed has no commit field, as the README says.
+- `reverify_d7e96b8.json`: `kept_still_accepted 28 of 28; previously_rejected_now_accepted 2 of 2`. ✔
+- D-54 (store name or ID accepted after seeing Gemini answers) is disclosed in the Evals bullet. ✔
+- 176 unit tests ✔; deterministic 30/30 on both DBs ✔. The LLM numbers can't be rerun without a key and are labelled that way. ✔
+- Wording note: the closed-vocabulary bullet says "This can over-refuse an unusual phrasing". The F-2 list shows it also refuses common phrasings (share of shelf, SOV, WoW, pp), and in LLM mode too. Either widen `WORDS` or say so.
+
+### F-7 README banner
+```
+$ grep -n "DRAFT\|PENDING" README.md
+245:## AI chat logs **[PENDING: COORD-07]**
+```
+No "DRAFT" anywhere; the only "[PENDING]" is the chat-logs section. ✔
+
+### F-8 Verdicts
+
+| Item | Verdict |
+|---|---|
+| R-P1a bangalore / blr / poona, any case | **CLOSED** |
+| P1-1 silent widening | **CLOSED** (all reported phrasings refused); **new F-P2a**: vocabulary-word brand names (Total / Lead / Best / Top) still widen |
+| Over-refusals | listed in F-2: 14 ordinary questions, incl. share of shelf, SOV, WoW, "pp"; they also block the LLM path |
+| P1-2 sign, direction, unbound % | **CLOSED** for all the reported cases bar one stem; residual P2: strengthened / better / worse, "points", "per cent"; one safe false rejection |
+| R-P2a verify.py on a fresh clone | **CLOSED** |
+| R-P2b 1,006 / 865 | **CLOSED** |
+| R-P2c storage and cost | **CLOSED** |
+| README ask-box claims, d7e96b8, D-54 | **CLOSED**; one wording note on over-refusal |
+| README banner | **CLOSED** (only COORD-07 pending) |
+| F-P2b "what changed vs last week?" | new, minor |
+
+**Release recommendation: SHIP WITH NOTES**, once the chat logs (COORD-07) are in, which is accepted as last.
+- No P0 or P1 remains open in the D-02 scope.
+- Recommended before submission (cheap, optional):
+  1. Add the jargon words from F-2 (`shelf voice sov wow pp anywhere quickshelf`) to `WORDS`.
+  2. Note F-P2a and the "points / per cent" gap in the README's Limitations.

@@ -205,3 +205,8 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 
 ### 2026-12-05 · coordinator · README banner removed (your instruction)
 - DRAFT banner and the reviewer-check PENDING marker removed; the only remaining [PENDING] is the chat-logs section (COORD-07). Reviewer asked for D-03 at the new hash, including "no DRAFT/PENDING except the chat logs".
+
+### 2026-12-05 · netr-review (relayed) · final check D-03 at `ac94939`
+- Appended "Final check D-03" to docs/REVIEW_REPORT.md (182 lines added, 0 changed; committed unchanged). Fresh clone: 176 OK (skipped=1), evals 30/30 on both DBs, Part 1 10 OK; verify.py fresh-clone PASS, exit 0.
+- CLOSED: R-P1a, P1-1, P1-2, R-P2a, R-P2b, R-P2c, README ask-box claims (24/4/2/1 and reverify 28/28 + 2/2 reproduced from the results files), banner (no DRAFT; the only PENDING is chat logs). Verdict: **SHIP WITH NOTES once the chat logs are in.**
+- Residual P2s (D-55): 14 jargon over-refusals (in LLM mode too); F-P2a (an ordinary-word brand like "Total" widens to Peakfuel); verifier phrasings ("strengthened by", "got better by", "points", "per cent"; "went from X to Y" safely rejected); "what changed vs last week?" gives no comparison. README Limitations updated to say all of this, including withdrawing the claim that the vocabulary "never answers a different question".
