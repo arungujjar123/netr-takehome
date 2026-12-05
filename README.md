@@ -245,6 +245,27 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 ---
 
-## AI chat logs **[PENDING: COORD-07]**
+## AI chat logs
 
-Exported logs from every session (coordinator, backend, frontend, Zepto, reviewer, and the replaced planning session) will be in `chat_logs/`.
+Every Claude Code session that worked on this take-home, exported on 2026-12-05 and redacted. They're in `chat_logs/`, one folder per role:
+
+| Folder | Session | What it did |
+|---|---|---|
+| `coordinator/5719638e…` | coordinator (named `netr-takehome-7e`, then `netr-takehome-a4` after a VS Code restart; one file) | plan, contracts, merges, verification, README |
+| `coordinator/e98d00b4…` | the first planning session, replaced | **shipped unhidden:** it contains the decoded mock config we should never have looked at (D-24) |
+| `part1-zepto/` | Part 1 | Zepto endpoints, collection, CSV |
+| `part2-backend/` | Part 2 backend | crawler, storage, checks |
+| `part2-frontend/` (+ 3 subagents) | Part 2 frontend | dashboard, ask-box, evals, live Gemini runs |
+| `reviewer/` | independent reviewer | reviews D-01, D-02, D-03 |
+
+`chat_logs/advisor/` will hold the redacted log of the separate advisory Claude session the operator used for guidance.
+
+**Redaction** (`tools/redact_logs.py`). It replaces values with `[REDACTED:<category>]` and changes nothing else:
+- **Patterns:** API keys (Google, Anthropic, OpenAI, GitHub), JWTs, AWS WAF tokens, cookie and auth headers (including Zepto session ids), bearer tokens, email addresses other than no-reply and documentation addresses, Indian phone numbers.
+- **Private terms:** a list kept outside the repo, plus distinctive words from that list.
+
+**[measured]** Source: 154 hits (72 cookie/auth headers, all in the Zepto session; 43 emails; 39 private terms, mostly inside those emails). No API keys, tokens or phone numbers were found. After redaction, a rescan with every pattern and a plain case-insensitive search for each private term both find **0**. Every JSONL line still parses, and the line count is unchanged (11,834). The first redaction pass broke 2 JSON lines (the email pattern ate a `
+` escape and matched `
+@unittest` in quoted code); this was fixed before commit.
+
+The coordinator log keeps growing after this export. Its final steps (the merge into `main`) are added as a follow-up commit, redacted and checked the same way.

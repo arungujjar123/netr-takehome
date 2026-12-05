@@ -216,3 +216,10 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - Coordinator probes: "share of shelf", "SOV on protein bar", "any red flags", "lose more than 5 pp anywhere" now answer (with the general summary for the scope, not a targeted answer); "prices", "Q4", "kelloggs" and "Mumbai" are still refused.
 - Merged → integration `86f62ee`. Root `Ran 178 tests in 157.895s` / `OK (skipped=1)`; part1 `Ran 10 tests in 0.072s` / `OK`; evals real `30/30`.
 - README: 29/30 stated as measured on d7e96b8, with the vocabulary-only later change; the over-refusal limitation updated; the ordinary-word brand case lists Total/Lead/Best/Top. D-56.
+
+### 2026-12-05 · coordinator · COORD-07 chat logs (your OK)
+- Fresh export C:\netr-log-backup (sessions A, C and the reviewer closed). Completeness: all 9 .jsonl in the 5 Netr folders are in the export; no session in the other 10 project folders has a Netr cwd; `netr-takehome-7e` is this coordinator session 5719638e before the VS Code restart (same file; both names appear in it and in peers' logs); e98d00b4 is the replaced planning session, shipped unhidden (D-24).
+- tools/redact_logs.py: counts-only mode added; 2 email-pattern bugs found by a JSON-validity check (the local part ate the `n` of a `\n` escape; `\n@unittest.skipUnless` matched as an address), fixed and checked on test strings before commit.
+- Source hits 154 (cookie/auth 72, email 43, private_term 39). Redacted output: rescan 0, term substring search 0, 0 unparseable JSONL lines, 11,834 lines before and after; 122 markers added. 16 files → chat_logs/ (coordinator, part1-zepto, part2-backend, part2-frontend, reviewer).
+- Coordinator slip, caught before commit: the tool's own rescan of chat_logs/ walked 0 files (it looked only for C--netr-* folder names), so its 0 was vacuous. A direct scan of all 16 files gave 0 hits, 0 term substrings and 0 broken lines. files() now scans a directory whole when it has no session folders; the tool's rescan walks 16 files and finds 0.
+- Suite after copying: root `Ran 178 tests in 156.256s` / `OK (skipped=1)`; part1 `Ran 10 tests` / `OK`; evals real `30/30`.

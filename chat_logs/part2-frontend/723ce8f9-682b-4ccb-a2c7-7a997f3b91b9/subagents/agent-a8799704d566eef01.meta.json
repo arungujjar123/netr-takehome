@@ -1,0 +1,1 @@
+{"agentType":"web-fetch","isBuiltIn":true,"description":"Fetch OpenAI API docs","toolUseId":"toolu_01LdocMu577zM11cmE91xEpz","spawnDepth":1,"requestShape":"foreground","requestNonInteractive":false,"model":"claude-haiku-5-5","pickedEffortModel":"claude-opus-5-5","modelNotNamed":true,"finished":true}

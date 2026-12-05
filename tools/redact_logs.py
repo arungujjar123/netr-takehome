@@ -34,7 +34,9 @@ PATTERNS = {
     "aws_waf_token": r"aws-waf-token[\"'\\]*\s*[:=]\s*[\"'\\]*[A-Za-z0-9:+/=_\-]{16,}",
     "cookie_or_auth_header": r"(?i)(?:\"|\\\")?(?:cookie|set-cookie|authorization|x-csrf-token|x-xsrf-token|access_token|refresh_token|usersessionid|user_session_id|uclid)(?:\"|\\\")?\s*[:=]\s*(?:\"|\\\")?[^\"\\\s,;}]{12,}",
     "bearer": r"(?i)bearer\s+[A-Za-z0-9._\-]{20,}",
-    "email": r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}",
+    # (?P<esc>...) keeps the letter of a JSON escape such as \n that the local part would otherwise swallow
+    # (?<!\\) stops an "address" from starting on an escape letter, e.g. "\n@unittest.skipUnless" in quoted code
+    "email": r"(?P<esc>(?<=\\)[nrtbfu])?(?<!\\)(?P<addr>[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})",
     "in_phone": r"(?<![0-9A-Za-z])(?:\+?91[\s\-]?)?[6-9][0-9]{9}(?![0-9A-Za-z])",
 }
 # Addresses that are fine to keep: no-reply and documentation addresses.
@@ -60,34 +62,40 @@ def mask(s):
 
 
 def files(src):
-    for name in SESSIONS:
-        d = Path(src) / name
-        if d.is_dir():
-            yield from sorted(p for p in d.rglob("*") if p.is_file())
+    """Files in the Netr session folders; a directory without them (e.g. chat_logs/) is scanned whole,
+    so a check on an already-redacted tree never passes by scanning nothing."""
+    dirs = [Path(src) / n for n in SESSIONS if (Path(src) / n).is_dir()] or [Path(src)]
+    for d in dirs:
+        yield from sorted(p for p in d.rglob("*") if p.is_file())
+
+
+def value(cat, m):
+    return m.group("addr") if cat == "email" else m.group(0)
 
 
 def findings(text, pats):
     for cat, rx in pats.items():
         for m in rx.finditer(text):
-            if cat == "email" and EMAIL_ALLOW.match(m.group(0)):
+            if cat == "email" and EMAIL_ALLOW.match(value(cat, m)):
                 continue
             yield cat, m
 
 
-def scan(src, pats, quiet=False):
+def scan(src, pats, quiet=False, counts_only=False):
     total = 0
     for p in files(src):
         text = p.read_text(encoding="utf-8", errors="replace")
         per = {}
         for cat, m in findings(text, pats):
-            per.setdefault(cat, []).append(m.group(0))
+            per.setdefault(cat, []).append(value(cat, m))
         if per:
             rel = p.relative_to(src)
             for cat, vals in sorted(per.items()):
                 total += len(vals)
                 if not quiet:
                     uniq = sorted(set(vals))
-                    print(f"{rel} | {cat}: {len(vals)} matches, {len(uniq)} distinct; e.g. {', '.join(mask(v) for v in uniq[:3])}")
+                    tail = "" if counts_only else f"; e.g. {', '.join(mask(v) for v in uniq[:3])}"
+                    print(f"{rel} | {cat}: {len(vals)} matches, {len(uniq)} distinct{tail}")
     return total
 
 
@@ -96,7 +104,8 @@ def redact(src, out, pats):
         text = p.read_text(encoding="utf-8", errors="replace")
         for cat, rx in pats.items():
             if cat == "email":
-                text = rx.sub(lambda m: m.group(0) if EMAIL_ALLOW.match(m.group(0)) else "[REDACTED:email]", text)
+                text = rx.sub(lambda m: m.group(0) if EMAIL_ALLOW.match(m.group("addr"))
+                              else (m.group("esc") or "") + "[REDACTED:email]", text)
             else:
                 text = rx.sub(f"[REDACTED:{cat}]", text)
         dest = Path(out) / p.relative_to(src)
@@ -110,16 +119,17 @@ def main():
     ap.add_argument("src")
     ap.add_argument("out", nargs="?")
     ap.add_argument("--private-terms")
+    ap.add_argument("--counts-only", action="store_true", help="print counts only, no masked fragments")
     a = ap.parse_args()
     pats = compile_all(load_terms(a.private_terms))
     if a.cmd == "scan":
-        n = scan(a.src, pats)
+        n = scan(a.src, pats, counts_only=a.counts_only)
         print(f"TOTAL matches: {n}")
         return 0
     if not a.out:
         ap.error("redact needs <out_dir>")
     redact(a.src, a.out, pats)
-    n = scan(a.out, pats)
+    n = scan(a.out, pats, counts_only=True)
     print(f"after redaction, matches left in {a.out}: {n}")
     return 1 if n else 0
 

@@ -46,7 +46,7 @@ There are two independent deliverables.
 | D-01 | Independent audit #1 | D | `docs/REVIEW_REPORT.md` | COORD-04 | Report per the reviewer prompt | Commands and outputs inside the report | **COMPLETE** (`docs/REVIEW_REPORT.md`, committed unchanged; DO NOT SHIP until P0s close) |
 | COORD-05 | Fixes from the audit | Coord → owners | per owner | D-01 | Every P0/P1 fixed or explicitly accepted in DECISIONS | D re-verifies (D-02) | **COMPLETE** (D-03: SHIP WITH NOTES once chat logs are in; P2 residuals disclosed in README, D-55) |
 | COORD-06 | Submission | Coord | `README.md`, packaging | all | Checklist in INTEGRATION_CHECKLIST all ticked | Fresh-clone run log | NOT_STARTED |
-| COORD-07 | Chat logs | Coord | `chat_logs/` | all sessions done | A transcript from every session (coordinator, A, B, C, D), secrets redacted | `ls chat_logs/`; a grep for tokens finds nothing | NOT_STARTED |
+| COORD-07 | Chat logs | Coord | `chat_logs/` | all sessions done | A transcript from every session (coordinator, A, B, C, D), secrets redacted | `ls chat_logs/`; a grep for tokens finds nothing | **COMPLETE** (16 redacted files; coordinator follow-up after the main merge) |
 
 ## 4. Dependency graph
 ```
