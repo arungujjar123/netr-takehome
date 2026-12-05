@@ -121,6 +121,14 @@ class Asker:
         if s.provider == FALLBACK:
             return self._fallback_result(question, note=f"deterministic mode ({s.reason})")
         model = s.model or providers.DEFAULT_MODELS[s.provider]
+        # D-52 guard: a question naming something outside the closed vocabulary (an untracked brand, city, keyword)
+        # is refused deterministically and never sent to the LLM, so no model can answer a wider scope or drop the
+        # name silently ("pune vs mumbai")
+        unknown = [t for k, t in self.fallback.parse(question).unknown if k == "name"]
+        if unknown:
+            return self._fallback_result(question, note="the question names something we don't track ("
+                                                        + ", ".join(unknown) + "); refused without calling the LLM",
+                                         provider=s.provider, model=model)
         envelopes, executed = [], 0
         try:
             conv = providers.make_conversation(s, system_prompt(self.ops), TOOL_SPECS, transport=self.transport,

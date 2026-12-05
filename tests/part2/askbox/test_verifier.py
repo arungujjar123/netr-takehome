@@ -162,5 +162,62 @@ class SignAndVisibilityTest(unittest.TestCase):
         self.check("The in-stock rate was 90.0% before and is 88.7% now (down 1.3 pp).", True)
 
 
+
+class ReReviewD02Test(unittest.TestCase):
+    """Re-review D-02: direction words on BOTH sides of the number; metric name before OR after it; underscore
+    spellings; 'slots'/'share'/'first-screen' bind to share metrics only. Neutral envelopes."""
+    FALL = SignAndVisibilityTest.ENV                       # organic delta -6.06
+    RISE = {"op": "slot_changes", "args": {}, "scope": {"days": ["2026-01-02", "2026-01-08"]},
+            "value": {"sponsored_share": {"value": 0.6429, "baseline": 0.2143, "delta_pp": 42.86}},
+            "coverage": {"expected_obs": 84, "measured_obs": 84, "weighted_coverage": 1.0}}
+    # shaped like Gemini's two falsely rejected answers in the 29a583d run (values neutralised)
+    ALIAS = {"op": "visibility", "args": {}, "scope": {"days": ["2026-01-08", "2026-01-08"], "stores": ["S98"]},
+             "value": {"organic_share": {"value": 0.348, "delta_pp": 1.2}, "sponsored_share": {"value": 0.092},
+                       "presence": {"value": 0.994}, "in_stock_rate": {"value": 0.83}},
+             "coverage": {"expected_obs": 12, "measured_obs": 12, "weighted_coverage": 1.0}}
+    CELL = {"op": "visibility", "args": {}, "scope": {"days": ["2026-01-03", "2026-01-03"], "stores": ["S98"]},
+            "value": {"organic_share": {"value": 0.3333, "delta_pp": -4.76}, "sponsored_share": {"value": 0.0,
+                      "delta_pp": 0.0}, "presence": {"value": 1.0, "delta_pp": 0.0},
+                      "in_stock_rate": {"value": 1.0, "delta_pp": 14.29}},
+            "coverage": {"expected_obs": 1, "measured_obs": 1, "weighted_coverage": 1.0}}
+
+    def check(self, text, env, want):
+        good, bad = verify(text, [env], "")
+        self.assertEqual(good, want, (text, bad))
+
+    def test_direction_word_after_the_number(self):
+        self.check("Organic share saw a 6.1 pp increase.", self.FALL, False)
+        self.check("Organic share was 6.1 pp higher.", self.FALL, False)
+        self.check("Organic share saw a 6.1 pp decrease.", self.FALL, True)
+        self.check("Organic share was 6.1 pp lower.", self.FALL, True)
+        self.check("Sponsored share saw a 42.9 pp drop.", self.RISE, False)
+        self.check("Sponsored share dipped 42.9 pp.", self.RISE, False)
+        self.check("Sponsored share saw a 42.9 pp rise.", self.RISE, True)
+
+    def test_metric_name_after_the_number_and_underscores(self):
+        self.check("Peakfuel achieved an organic_share of 34.8% and a sponsored_share of 9.2% across 12 of 12 "
+                   "searches measured (100.0% volume-weighted). First-screen presence was 99.4% and in_stock_rate "
+                   "was 83.0%.", self.ALIAS, True)
+        self.check("On 2026-01-03 at S98 for kw-a, Peakfuel achieved an organic share of 33.3% and a sponsored share "
+                   "of 0.0%, with 100.0% presence and a 100.0% in-stock rate. Organic share changed by −4.8 pp "
+                   "and in-stock rate changed by +14.3 pp.", self.CELL, True)
+        self.check("The in_stock_rate was 99.4%.", self.ALIAS, False)      # that is presence
+
+    def test_reviewer_direction_stems(self):
+        self.check("Organic share surged 6.1 pp.", self.FALL, False)
+        self.check("Organic share plunged 6.1 pp.", self.FALL, True)
+        self.check("Sponsored share plunged 42.9 pp.", self.RISE, False)
+        self.check("Sponsored share slumped 42.9 pp.", self.RISE, False)
+        self.check("Sponsored share surged 42.9 pp.", self.RISE, True)
+
+    def test_unnamed_percent_binds_to_share_metrics(self):
+        self.check("Peakfuel is at 90%.", self.FALL, False)       # in_stock_rate.baseline is 0.9004
+        self.check("Peakfuel is at 35.7%.", self.FALL, True)
+
+    def test_slots_and_first_screen_bind_to_share_metrics(self):
+        self.check("We hold 90% of the first-screen slots.", self.FALL, False)
+        self.check("We hold 35.7% of the first-screen slots.", self.FALL, True)
+
+
 if __name__ == "__main__":
     unittest.main()

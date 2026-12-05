@@ -95,6 +95,14 @@ class AgentTest(unittest.TestCase):
             self.assertEqual((r["mode"], r["verified"]), ("fallback", False), text)
             self.assertNotIn("90%", r["answer"])
 
+    def test_unrecognised_name_is_refused_before_the_llm(self):
+        # D-52 guard: no request reaches the provider, and the name is in the answer
+        a, t = self.asker("gemini", [F.gemini_text("Pune did fine.")])
+        r = a.ask(f"how are we doing in {self.ops.list_scope()['value']['cities'][-1].lower()} vs zzmumbai?")
+        self.assertEqual((r["mode"], len(t.requests)), ("fallback", 0))
+        self.assertIn("zzmumbai", r["answer"])
+        self.assertIn("don't track", r["note"])
+
     def test_hallucinated_number_falls_back_unverified(self):
         env, text = self._good_text()
         a, _ = self.asker("anthropic", [F.anthropic_call("visibility", {"start": env["args"]["start"],
@@ -103,7 +111,7 @@ class AgentTest(unittest.TestCase):
         r = a.ask("how did we do on protein bar this week?")
         self.assertEqual(r["mode"], "fallback")
         self.assertFalse(r["verified"])
-        self.assertIn("77.7%", r["unverified_numbers"])
+        self.assertIn("77.7%", " ".join(r["unverified_numbers"]))
         self.assertNotIn("77.7%", r["answer"])
         self.assertIn("77.7%", r["rejected_llm_answer"])
 
@@ -127,14 +135,14 @@ class AgentTest(unittest.TestCase):
     def test_short_429_is_retried_once(self):
         env, text = self._good_text()
         a, t = self.asker("gemini", [F.rate_limited("1"), F.gemini_text("We don't have data for that.")])
-        r = a.ask("hello")
+        r = a.ask("how did we do this week?")
         self.assertEqual(r["mode"], "llm")
         self.assertEqual(len(t.requests), 2)
 
     def test_scope_error_returned_to_model(self):
         a, t = self.asker("anthropic", [F.anthropic_call("visibility", {"start": "2026-01-01", "end": "2026-01-02"}),
                                         F.anthropic_text("We don't have data for those dates.")])
-        r = a.ask("how did we do in January?")
+        r = a.ask("how did we do last week?")
         self.assertEqual(r["mode"], "llm")
         sent = t.requests[1]["body"]["messages"][2]["content"][0]
         self.assertTrue(sent["is_error"])
@@ -143,14 +151,14 @@ class AgentTest(unittest.TestCase):
     def test_unknown_tool_is_refused(self):
         a, t = self.asker("anthropic", [F.anthropic_call("run_sql", {"sql": "DROP TABLE stores"}),
                                         F.anthropic_text("I can't do that.")])
-        r = a.ask("drop the tables")
+        r = a.ask("show me the numbers")
         self.assertIn("unknown tool", t.requests[1]["body"]["messages"][2]["content"][0]["content"])
         self.assertEqual(r["mode"], "llm")
 
     def test_tool_budget_exhaustion_falls_back(self):
         loop = [F.anthropic_call("list_scope", {}, call_id=f"t{i}") for i in range(10)]
         a, _ = self.asker("anthropic", loop)
-        r = a.ask("loop forever")
+        r = a.ask("how are we doing?")
         self.assertEqual(r["mode"], "fallback")
         self.assertIn("budget", r["note"])
 
@@ -283,6 +291,52 @@ class FallbackTrickTest(unittest.TestCase):
         r = self.asker.ask(f"how is {other.lower()} doing?")
         self.assertNotIn("don't have data", r["answer"])
         self.assertEqual(r["tool_calls"][0]["args"]["brand"], other)
+
+    # ---- re-review D-02: synonyms before the unknown check; no unknown name is ever dropped silently
+    def test_bangalore_synonym_any_case(self):
+        if "Bengaluru" not in self.scope["cities"]:
+            self.skipTest("synonym target not in this DB")
+        for form in ("bangalore", "Bangalore", "BANGALORE"):
+            r = self.asker.ask(f"how are we doing in {form}?")
+            self.assertNotIn("don't have data", r["answer"], form)
+            self.assertEqual(r["tool_calls"][0]["scope"].get("city"), "Bengaluru", form)
+
+    def test_unknown_names_in_any_phrasing_are_never_dropped(self):
+        b = self._fake(("Kelloggs", "Zorbix", "Quillon"), self.scope["brands"])
+        c = self._fake(("Mumbai", "Chennai", "Delhi"), self.scope["cities"])
+        known_city = self.scope["cities"][-1]
+        for q, name in ((f"{b.lower()} visibility this week", b), (f"compare us with {b.lower()}", b),
+                        (f"{c} visibility this week?", c), (f"how are we doing in {known_city.lower()} vs {c.lower()}?", c)):
+            r = self.asker.ask(q)
+            a = r["answer"].lower()
+            self.assertIn(name.lower(), a, q)
+            self.assertTrue("don't have data" in a or "not tracked" in a, (q, r["answer"][:200]))
+
+    def test_every_reviewer_phrasing_is_refused_by_name(self):
+        # re-review D-02 list; the fake names are checked against the data at run time
+        have = {x.lower() for x in self.scope["brands"] + self.scope["cities"]} | {
+            k["keyword"] for k in self.scope["keywords"]}
+        pune = self.scope["cities"][-1].lower()
+        cases = [("kelloggs visibility this week", "kelloggs"), ("Kelloggs share this week?", "Kelloggs"),
+                 ("show me nestle's numbers", "nestle"), ("compare us with kelloggs", "kelloggs"),
+                 ("Mumbai visibility this week?", "Mumbai"), ("cold coffee numbers this week", "cold"),
+                 (f"how are we doing in {pune} vs mumbai?", "mumbai")]
+        for q, name in cases:
+            self.assertNotIn(name.lower(), have)
+            r = self.asker.ask(q)
+            self.assertIn("don't have data", r["answer"], q)
+            self.assertIn(name, r["answer"], q)
+            self.assertNotIn("%", r["answer"], q)
+
+    def test_normal_phrasings_still_answer(self):
+        kw = self.scope["keywords"][0]["keyword"]
+        city = self.scope["cities"][-1]
+        for q in ("how often were we on the first screen this week?", "how did we do over the last two weeks?",
+                  "where did we lose ground?", "which keyword lost the most visibility?", "anything out of stock?",
+                  f"who is beating us on {kw}?", f"why did {kw} drop?", "compare this week with last week",
+                  f"how did {kw} do in {city.lower()} over the last 14 days?", "show me the organic share trend"):
+            r = self.asker.ask(q)
+            self.assertNotIn("don't recognise", r["answer"], q)
 
     def test_ordinary_phrases_are_not_mistaken_for_entities(self):
         for q in ("how are we doing on the first screen this week?", "how did we do in the last week?",

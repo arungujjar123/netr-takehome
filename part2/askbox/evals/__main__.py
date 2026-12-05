@@ -170,7 +170,10 @@ def expect(name, conn, s, q):
         e["contains"] = [P["first"], P["last"]]
     elif name == "store_lost_most":
         drops = X.store_drops(conn, tw, lw)
-        e["contains"] = [min(drops, key=drops.get)]
+        sid = min(drops, key=drops.get)
+        # eval fix (re-review D-02, made AFTER seeing Gemini's 29a583d answers): the store may be named by its id OR
+        # its name; "Whitefield" and "S04" are both correct
+        e["contains_any"] = [[sid, X.store_names(conn)[sid][0]]]
     elif name == "keyword_lost_most":
         w = dict(conn.execute("SELECT keyword, monthly_searches FROM keywords").fetchall())
         impact = {}
@@ -186,8 +189,10 @@ def expect(name, conn, s, q):
         streaks = X.stock_streaks(conn, D)
         alerts = {k: v for k, v in streaks.items() if v[0] >= 3}
         titles = X.product_titles(conn)
+        snames = X.store_names(conn)
         for (pid, store), (_n, since) in alerts.items():
-            e["contains"] += [store, since]
+            e["contains"] += [since]
+            e["contains_any"].append([store, snames[store][0]])      # id OR name (re-review D-02, see above)
             # eval fix (R-05): a product may be named by its id OR its title; the id alone is not what a brand
             # manager reads, and requiring it failed correct LLM answers that named the product
             e["contains_any"].append([pid] + ([titles[pid]] if titles.get(pid) else []))
