@@ -122,7 +122,7 @@ There are two very different rate budgets, so here they are separately.
 
 ### Budget B: real platforms (our Zepto policy: one request every 2–3 s per session, D-43)
 
-**Inputs [measured, Part 1 live run]:** 312 requests in 13 min ≈ **0.40 req/s**; ≈ 26 results per page; a full-depth search averaged **10.1 pages**.
+**Inputs [measured, Part 1 live run]:** 312 requests in 13 min ≈ **0.40 req/s**; ≈ 30 listed slots per page (8,935 rows ÷ 303 pages); a full-depth search averaged **10.1 pages**.
 
 - **First screen only:** 6,000 requests ÷ 0.40 req/s = 15,000 s ≈ **4.2 h per run with one worker**, which fits a 6-hour slot with ≈ 1.8 h to spare for retries and the 40 location calls. Four runs ≈ 17 h of crawling a day.
 - **Full depth:** 6,000 × 10.1 ≈ 60,000 requests ≈ **42 h per run**. That doesn't fit even once a day.
@@ -193,7 +193,7 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 **How it was collected [measured, 2026-12-05 13:55–14:08 IST]:** `python collect.py` sent 312 requests: 9 for setting the location, 303 search pages. All were HTTP 200, with 0 retries and 0 bot challenges, at about one request every 2.5 s.
 - **Sessions:** the account holder's own logged-in session, read from a gitignored `.env`.
 - **Bot checks:** unauthenticated calls get an AWS WAF challenge (HTTP 202). We didn't solve it or reverse-engineer the per-request signature header; with a real session the signature wasn't needed (D-43).
-- **Location:** each brief address is resolved through Zepto's own place lookup to a store, before searching. The three primary stores are distinct and match the stores the browser got for those addresses. Rows can carry 3–4 store IDs per locality, because Zepto fills results from secondary stores too; `store_id` is the per-item store.
+- **Location:** each brief address is resolved through Zepto's own place lookup to a store, before searching. The three primary stores are distinct and match the stores the browser got for those addresses. Rows can carry 3–4 store IDs per locality (11 distinct in total), because Zepto fills results from secondary and other dark stores; `store_id` is the per-item serving store.
 
 **How we checked it:**
 - `verify.py` → **PASS** [reported by the Part 1 session]. It checks the exact header, 30/30 groups, contiguous positions, no blanks, yes/no values, `amul_only` = the Amul subset, and 10 random rows re-derived from the raw responses.
@@ -201,9 +201,9 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 
 **What we couldn't get, or chose:**
 - **Amul doesn't appear at all** for protein bar, energy drink, muesli and chips in any locality. That's a real result, not a gap.
-- **Two "ice cream" cells** (Whitefield, Yelahanka) stopped at our 15-page cap (≈ 410 rows each), so deeper positions are missing there.
+- **Two "ice cream" cells** (Whitefield, Yelahanka) stopped at our 15-page cap (463 and 459 rows), so deeper positions are missing there (D-47).
 - **`units available`** is Zepto's `availableQuantity`. Whether it's true inventory or a capped number is not proven.
-- **Repeated listings:** a product shown twice in one list (usually an ad slot, then its organic slot) has a row for each slot (1,002 such rows), so organic rank isn't lost behind the ad (D-46).
+- **Repeated listings:** a product shown twice in one list (usually an ad slot, then its organic slot) has a row for each slot: 1,002 repeat slots are kept, 864 of them after a sponsored first appearance (typically the ad near the top, then the organic listing further down), so organic rank isn't lost behind the ad. `sponsored` = yes/no tells them apart (D-46). An earlier parse that kept only first appearances gave 7,933 rows; it was replaced before delivery.
 - The full raw archive stays local; only the 4 redacted samples are committed. On a fresh clone, `verify.py` can check structure but not the raw re-derivation.
 
 `output/har_parser_demo.csv` is **not** the deliverable. It was parsed from browser captures during discovery, and says so on its first line.
