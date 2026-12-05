@@ -210,3 +210,9 @@ etr-takehome (not created by the coordinator). Not read, never staged; flagged t
 - Appended "Final check D-03" to docs/REVIEW_REPORT.md (182 lines added, 0 changed; committed unchanged). Fresh clone: 176 OK (skipped=1), evals 30/30 on both DBs, Part 1 10 OK; verify.py fresh-clone PASS, exit 0.
 - CLOSED: R-P1a, P1-1, P1-2, R-P2a, R-P2b, R-P2c, README ask-box claims (24/4/2/1 and reverify 28/28 + 2/2 reproduced from the results files), banner (no DRAFT; the only PENDING is chat logs). Verdict: **SHIP WITH NOTES once the chat logs are in.**
 - Residual P2s (D-55): 14 jargon over-refusals (in LLM mode too); F-P2a (an ordinary-word brand like "Total" widens to Peakfuel); verifier phrasings ("strengthened by", "got better by", "points", "per cent"; "went from X to Y" safely rejected); "what changed vs last week?" gives no comparison. README Limitations updated to say all of this, including withdrawing the claim that the vocabulary "never answers a different question".
+
+### 2026-12-05 · coordinator · D-03 vocabulary fix verified and merged (frontend `8dae33f`)
+- `git diff --stat 00fee22 8dae33f`: part2/askbox/vocab.py +3, tests/part2/askbox/test_agent.py +20; nothing else. Clean checkout, no key: `Ran 137 tests in 24.513s` / `OK`; evals real `30/30`, fixture `30/30`.
+- Coordinator probes: "share of shelf", "SOV on protein bar", "any red flags", "lose more than 5 pp anywhere" now answer (with the general summary for the scope, not a targeted answer); "prices", "Q4", "kelloggs" and "Mumbai" are still refused.
+- Merged → integration `86f62ee`. Root `Ran 178 tests in 157.895s` / `OK (skipped=1)`; part1 `Ran 10 tests in 0.072s` / `OK`; evals real `30/30`.
+- README: 29/30 stated as measured on d7e96b8, with the vocabulary-only later change; the over-refusal limitation updated; the ordinary-word brand case lists Total/Lead/Best/Top. D-56.
