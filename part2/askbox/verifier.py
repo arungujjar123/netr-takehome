@@ -101,7 +101,8 @@ def _numbers_in_text(text):
             v = float(whole.replace(",", "") + (frac or ""))
         except ValueError:
             continue
-        out.append((v, len(frac) - 1 if frac else 0, (unit or "").lower(), mo.group(0).strip(), mo.end(), mo.start()))
+        out.append((v, len(frac) - 1 if frac else 0, (unit or "").lower(), mo.group(0).strip(), mo.end(), mo.start(),
+                    sign or ""))
     return out
 
 
@@ -159,6 +160,15 @@ QUAL_KEYS = ("keyword", "brand", "store_id", "name", "city")
 UNBIND_AFTER = re.compile(r"^\s*(?:volume[- ]weighted|coverage)", re.I)
 UNBIND_BETWEEN = re.compile(r"\b(?:coverage|volume[- ]weighted|searches measured)\b", re.I)
 SENTENCE_END = re.compile(r"[.;:!?](?=\s)|\n")
+# P1-b: a % or pp that names only "visibility"/"share" (no specific metric) binds to the share metrics, so it cannot be
+# justified by an in-stock rate or a coverage figure ("our visibility is 90%" vs in_stock_rate.baseline 0.9004)
+GENERIC_SHARE = re.compile(r"\b(?:visibility|visible|share)\b", re.I)
+SHARE_METRICS = ("organic_share", "sponsored_share", "presence")
+# P1-b: direction words between the previous number and this one assert a sign for a pp change
+UP_RE = re.compile(r"\b(?:up|rose|risen|rising|rises|gain(?:ed|s|ing)?|increas\w*|grew|grown|grows|higher|"
+                   r"improv\w*|climb\w*|jump\w*)\b", re.I)
+DOWN_RE = re.compile(r"\b(?:down|fell|fallen|falling|falls|drop\w*|lost|los(?:es|ing)|declin\w*|decreas\w*|lower|"
+                     r"slipp?\w*|shed|sank|sunk|slid|shrank|shrunk)\b", re.I)
 
 
 def metric_occurrences(envelopes):
@@ -172,7 +182,7 @@ def metric_occurrences(envelopes):
                 occ.append((metric, "share", abs(v) * 100.0, quals))
         for k, v in d.items():
             if (k == "delta_pp" or k.endswith("_delta_pp")) and isinstance(v, (int, float)) and not isinstance(v, bool):
-                occ.append((metric, "delta", abs(v), quals))
+                occ.append((metric, "delta", float(v), quals))      # signed (P1-b)
 
     def walk(x, metric, quals, in_list):
         if isinstance(x, list):
@@ -210,10 +220,58 @@ def _bind(text, start, end, unit, occ):
         for mo in rx.finditer(window):
             if best is None or mo.end() > best[1]:
                 best = (name, mo.end())
-    if best is None or UNBIND_BETWEEN.search(window[best[1]:]):
+    names = (best[0],) if best else None
+    if best is None:
+        g = None
+        for mo in GENERIC_SHARE.finditer(window):
+            g = mo
+        if g is None:
+            return None
+        best, names = ("share metrics", g.end()), SHARE_METRICS
+    if UNBIND_BETWEEN.search(window[best[1]:]):
         return None
-    cands = {n for m, k, n, q in occ if m == best[0] and k == kind and (not q or any(x in sentence for x in q))}
+    cands = {n for m, k, n, q in occ if m in names and k == kind and (not q or any(x in sentence for x in q))}
     return (best[0], cands) if cands else None
+
+
+def _fmt(x, dp):
+    t = f"{x:.{dp}f}"
+    return t[1:] if t.startswith("-") and float(t) == 0 else t
+
+
+def _direction(text, lo, start, sign):
+    """+1 / -1 from an explicit sign, else from the last direction word between lo and the number; None if neither."""
+    if sign == "+":
+        return 1
+    if sign in ("-", "\u2212"):
+        return -1
+    w = text[lo:start]
+    last = None
+    for rx, d in ((UP_RE, 1), (DOWN_RE, -1)):
+        for mo in rx.finditer(w):
+            if last is None or mo.end() > last[0]:
+                last = (mo.end(), d)
+    return last[1] if last else None
+
+
+def _signed_pp(envelopes):
+    out = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in ("sql",):
+                    continue
+                if k.endswith("_pp") and isinstance(v, (int, float)) and not isinstance(v, bool):
+                    out.add(float(v))
+                elif isinstance(v, (dict, list)):
+                    walk(v)
+        elif isinstance(x, list):
+            for y in x:
+                walk(y)
+    for env in envelopes:
+        walk(env.get("value"))
+    return out
 
 
 def verify(answer: str, envelopes, question: str = "", default_year: int | None = None):
@@ -232,15 +290,32 @@ def verify(answer: str, envelopes, question: str = "", default_year: int | None 
     dates, text = extract_dates(text, default_year)
     bad = [d for d in dates if d not in ok_dates]
     occ = metric_occurrences(envelopes)
-    for v, dp, unit, raw, end, start in _numbers_in_text(text):
+    signed = _signed_pp(envelopes)
+    prev_end = 0
+    for v, dp, unit, raw, end, start, sign in _numbers_in_text(text):
         is_metric = bool(unit) or dp > 0
+        is_pp = unit.startswith("p") and unit != "percent"
+        s0 = max((m.end() for m in SENTENCE_END.finditer(text, 0, start)), default=0)
+        direction = _direction(text, max(s0, prev_end), start, sign) if is_pp else None
+        prev_end = end
         bound = _bind(text, start, end, unit, occ)
         if bound is not None:
             name, candidates = bound
             # exact string match at the shown precision, the way the envelope's *_display strings are formatted, so
-            # a value on a rounding tie (0.3295 -> "33.0%") admits only one reading
-            if f"{v:.{dp}f}" not in {f"{c:.{dp}f}" for c in candidates}:
-                bad.append(f"{raw} (not the {name} value)")
+            # a value on a rounding tie (0.3295 -> "33.0%") admits only one reading. A pp change with a stated
+            # direction must have that sign (P1-b); without one, either sign is accepted.
+            if is_pp and direction is not None:
+                ok = _fmt(direction * v, dp) in {_fmt(c, dp) for c in candidates}
+            elif is_pp:
+                ok = _fmt(v, dp) in {_fmt(abs(c), dp) for c in candidates}
+            else:
+                ok = _fmt(v, dp) in {_fmt(c, dp) for c in candidates}
+            if not ok:
+                bad.append(f"{raw} (not the {name} value" + (", or the wrong direction)" if is_pp else ")"))
+            continue
+        if is_pp and direction is not None:
+            if not _matches(direction * v, dp, signed):
+                bad.append(f"{raw} (wrong direction or not a change in the data)")
             continue
         if _matches(v, dp, metric):
             continue

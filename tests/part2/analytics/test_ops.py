@@ -267,6 +267,30 @@ class ValidationTest(OpsTestBase):
 
 
 
+class CompetitorStockTest(OpsTestBase):
+    """D-49: only the default brand's products can be an 'alert'. A competitor's >= 3-day stock-out is 'watch',
+    flagged competitor=true with a context note. Expectations from independent SQL (indep_sql.stock_streaks)."""
+
+    def test_competitor_streaks_are_watch_not_alert(self):
+        P = self.P
+        v = self.ops.stock_issues(P["first"], P["last"], brand="all")["value"]
+        items = {(i["product_id"], i["store_id"]): i for i in v["alerts"] + v["watch"]}
+        default = "Peakfuel"
+        competitors = [b for b in X.brands(self.conn) if b != default]
+        long_comp = {k: n for b in competitors for k, (n, _s) in X.stock_streaks(self.conn, P["D"], brand=b).items()
+                     if n >= 3}
+        self.assertTrue(long_comp, "fixture must contain a competitor stock-out of >= 3 days")
+        for key, n in long_comp.items():
+            it = items[key]
+            self.assertEqual((it["level"], it["competitor"]), ("watch", True), key)
+            self.assertIn("competitor stock is context", it["note"])
+        for it in v["alerts"]:
+            self.assertEqual((it["brand"], it["competitor"]), (default, False))
+        own = {k for k, (n, _s) in X.stock_streaks(self.conn, P["D"], brand=default).items() if n >= 3}
+        self.assertEqual({(i["product_id"], i["store_id"]) for i in v["alerts"]}, own)
+        self.assertEqual(self.ops.stock_issues(P["first"], P["last"])["value"]["alert_count"], len(own))
+
+
 class DisplayStringTest(unittest.TestCase):
     """R-05: display strings the LLM copies verbatim. Pure function, neutral input."""
 

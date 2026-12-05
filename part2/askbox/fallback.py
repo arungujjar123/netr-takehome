@@ -46,6 +46,31 @@ STOP_CAPS = {
 }
 
 
+# P1-a: unknown entities are detected case-insensitively from where they sit in the question, not from capitals.
+# A word in one of these slots that is neither a known entity word nor ordinary vocabulary is an unknown
+# brand / city / keyword, and the answer is a refusal; the scope is never silently widened to "all".
+SLOT_VOCAB = STOP_CAPS | {
+    "doing", "performing", "going", "faring", "looking", "ranking", "trending", "us", "my", "their", "its", "them",
+    "there", "here", "now", "then", "average", "general", "whole", "all", "past", "previous", "prior", "day", "days",
+    "weeks", "period", "stock", "time", "times", "search", "searches", "results", "result", "position", "rank",
+    "rankings", "app", "quickshelf", "terms", "term", "screen", "slot", "slots", "page", "pages", "data", "numbers",
+    "metrics", "presence", "rate", "rates", "trend", "trends", "detail", "details", "so", "far", "far?", "sum",
+    "same", "both", "each", "every", "other", "others", "rest", "most", "least", "more", "less", "with", "without",
+    "products", "product", "items", "skus", "category", "categories", "things", "everything", "anything", "front",
+    "top", "bottom", "start", "end", "beginning", "results?", "mobile", "market", "markets", "region", "regions",
+    "aggregate", "summary", "short", "brief", "detail", "particular", "specific", "terms", "visibility?", "that",
+    "these", "those", "which", "today", "tomorrow", "yesterday", "morning", "evening", "fortnight", "month", "months",
+}
+SLOT_BRAND_RES = (
+    re.compile(r"\bhow(?:'s| is| are| was| were| has| have) ([a-z][a-z'&.\-]*(?: [a-z][a-z'&.\-]*)?) "
+               r"(?:been )?(?:doing|performing|going|faring|looking|ranking|trending)\b"),
+    re.compile(r"\b([a-z][a-z&.\-]*)'s? (?:share|visibility|position|positions|ranking|rankings|slots?|presence)\b"),
+)
+SLOT_CITY_RE = re.compile(r"\b(?:in|at|around|across|near|within) ([a-z][a-z\-]*)\b")
+SLOT_KW_RE = re.compile(r"\b(?:on|for|about) ([a-z][a-z \-]*?)(?=\s+(?:in|at|this|last|over|since|during|across|"
+                        r"between|from|vs|versus|compared|yesterday|today|so|lately|recently)\b|\s*[?.!,;]|\s*$)")
+
+
 def pct(v, dp=1):
     return "—" if v is None else f"{v * 100:.{dp}f}%"
 
@@ -132,6 +157,35 @@ class Fallback:
             prev = re.findall(r"[A-Za-z]+", before)[-1:] if before else []
             kind = "city" if prev and prev[0].lower() in ("in", "at", "around", "across", "near") else "brand"
             p.unknown.append((kind, w))
+
+        # lowercase / any-case names in brand, city and keyword slots (P1-a)
+        seen = {t.lower() for _k, t in p.unknown}
+        qd = extract_dates(ql, int(D.latest_day[:4]))[1]          # dates out, so "on 2026-11-06" is not a keyword
+        kw_lower = [k.lower() for k in D.keywords]
+
+        def unknown_words(phrase):
+            ws = [w.strip("'.-&") for w in phrase.split()]
+            return [w for w in ws if w and w not in SLOT_VOCAB and w not in known_words and not w.isdigit()]
+
+        def flag(kind, text):
+            if text.lower() not in seen:
+                seen.add(text.lower())
+                p.unknown.append((kind, text))
+
+        for rx in SLOT_BRAND_RES:
+            for mo in rx.finditer(qd):
+                if unknown_words(mo.group(1)):
+                    flag("brand", " ".join(unknown_words(mo.group(1))))
+        for mo in SLOT_CITY_RE.finditer(qd):
+            if unknown_words(mo.group(1)):
+                flag("city", mo.group(1))
+        for mo in SLOT_KW_RE.finditer(qd):
+            phrase = re.sub(r"^(?:the|our|my|your) ", "", mo.group(1).strip())
+            if not phrase or any(k in phrase for k in kw_lower):
+                continue
+            bad = unknown_words(phrase)
+            if bad and bad[0].lower() not in seen:
+                flag("keyword", phrase)
 
         # period
         latest = D.latest_day
@@ -266,6 +320,8 @@ class Fallback:
                     self._call(calls, "visibility", start=p.start, end=p.end, city=text)
                 elif kind == "store":
                     self._call(calls, "visibility", start=p.start, end=p.end, stores=[text])
+                elif kind == "keyword":
+                    self._call(calls, "visibility", start=p.start, end=p.end, keywords=[text])
                 else:
                     self._call(calls, "visibility", start=p.start, end=p.end, brand=text)
             if p.bad_dates:

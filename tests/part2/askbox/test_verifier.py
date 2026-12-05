@@ -128,5 +128,39 @@ class MetricBindingTest(unittest.TestCase):
         self.check("Organic share 25.6%; 154 of 154 searches measured (100.0% volume-weighted).", True)
 
 
+
+class SignAndVisibilityTest(unittest.TestCase):
+    """P1-b: direction must match the delta's sign; a % that names visibility/share binds to share metrics only."""
+    ENV = {"op": "visibility", "args": {}, "scope": {"days": ["2026-01-02", "2026-01-08"]},
+           "value": {"organic_share": {"value": 0.3571, "baseline": 0.4177, "delta_pp": -6.06},
+                     "sponsored_share": {"value": 0.026, "baseline": 0.0779, "delta_pp": -5.19},
+                     "in_stock_rate": {"value": 0.8874, "baseline": 0.9004, "delta_pp": -1.3}},
+           "coverage": {"expected_obs": 77, "measured_obs": 77, "weighted_coverage": 1.0}}
+
+    def check(self, text, want):
+        good, bad = verify(text, [self.ENV], "")
+        self.assertEqual(good, want, (text, bad))
+
+    def test_wrong_direction_fails(self):
+        for t in ("Organic share is up 6.1 pp.", "Organic share +6.1 pp.", "Organic share rose 6.1 pp.",
+                  "It gained 6.1 pp.", "We are up 6.1 pp this week.", "+6.1 pp on organic share."):
+            self.check(t, False)
+
+    def test_right_direction_passes(self):
+        for t in ("Organic share is down 6.1 pp.", "Organic share −6.1 pp.", "Organic share fell 6.1 pp.",
+                  "It dropped 6.1 pp.", "Organic share -6.1 pp.", "Organic share changed 6.1 pp.",
+                  "Organic share 35.7% (−6.1 pp), sponsored 2.6% (−5.2 pp)."):
+            self.check(t, True)
+
+    def test_visibility_90_percent_fails(self):
+        # 90% would otherwise "match" in_stock_rate.baseline 0.9004
+        self.check("Our visibility is 90%.", False)
+        self.check("Our share is 90.0%.", False)
+        self.check("Our visibility is 35.7%.", True)          # the organic share
+
+    def test_in_stock_figure_still_allowed_when_named(self):
+        self.check("The in-stock rate was 90.0% before and is 88.7% now (down 1.3 pp).", True)
+
+
 if __name__ == "__main__":
     unittest.main()
