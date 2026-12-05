@@ -338,6 +338,26 @@ class FallbackTrickTest(unittest.TestCase):
             r = self.asker.ask(q)
             self.assertNotIn("don't recognise", r["answer"], q)
 
+    def test_d03_brand_manager_vocabulary_answers(self):
+        # final check D-03: ordinary jargon and filler must not be refused as unknown names
+        kw = self.scope["keywords"][0]["keyword"]
+        other = self.scope["brands"][0]
+        for q in (f"what's our share of shelf on {kw}?", "what's our share of voice this week?",
+                  f"how's our SOV on {kw}?", "WoW change in organic share?", "did we lose more than 5 pp anywhere?",
+                  "how are we doing on QuickShelf?", "give me a quick summary for my boss", "any red flags this week?",
+                  "which stores are underperforming?", f"is {other} outbidding us on {kw}?",
+                  "which keywords should we bid on?", "where should we spend more ad budget?"):
+            r = self.asker.ask(q)
+            self.assertNotIn("don't recognise", r["answer"], q)
+            self.assertNotIn("don't have data", r["answer"][:40], q)
+
+    def test_d03_fair_refusals_stay_refused(self):
+        # no price data, and no quarter periods: answering would silently substitute something else
+        for q, word in (("what are our prices like?", "prices"), ("how did we do in Q4?", "Q4")):
+            r = self.asker.ask(q)
+            self.assertIn("don't have data", r["answer"], q)
+            self.assertIn(word, r["answer"], q)
+
     def test_ordinary_phrases_are_not_mistaken_for_entities(self):
         for q in ("how are we doing on the first screen this week?", "how did we do in the last week?",
                   "how is our sponsored share doing?", "how are we doing overall?", "how did we do on average?"):
