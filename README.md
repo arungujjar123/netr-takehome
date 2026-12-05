@@ -206,15 +206,15 @@ All code was written with AI assistance (Claude Code sessions; logs below). Thes
 - **Location:** each brief address is resolved through Zepto's own place lookup to a store, before searching. The three primary stores are distinct and match the stores the browser got for those addresses. Rows can carry 3–4 store IDs per locality (11 distinct in total), because Zepto fills results from secondary and other dark stores; `store_id` is the per-item serving store.
 
 **How we checked it:**
-- `verify.py` → **PASS** [reported by the Part 1 session]. It checks the exact header, 30/30 groups, contiguous positions, no blanks, yes/no values, `amul_only` = the Amul subset, and 10 random rows re-derived from the raw responses.
+- `verify.py` → **PASS** (exit 0) **[measured by the coordinator on a fresh clone]**. It checks the exact header, 30/30 groups, contiguous positions, no duplicate positions, no blanks, yes/no values, and `amul_only` = the Amul subset. It re-derives rows from raw responses: 10 random rows when the local raw archive is present, otherwise all 91 rows backed by the committed `raw_samples/`.
 - The coordinator independently re-checked the committed CSVs: exact header, 8,935 / 359 rows (1,849 sponsored, 404 out of stock), 30 groups, contiguous positions, no duplicate positions, no blank required fields, Amul file = the Amul rows exactly. A secret scan of all committed Part 1 files found no emails, phone numbers, tokens or cookies.
 
 **What we couldn't get, or chose:**
 - **Amul doesn't appear at all** for protein bar, energy drink, muesli and chips in any locality. That's a real result, not a gap.
 - **Two "ice cream" cells** (Whitefield, Yelahanka) stopped at our 15-page cap (463 and 459 rows), so deeper positions are missing there (D-47).
 - **`units available`** is Zepto's `availableQuantity`. Whether it's true inventory or a capped number is not proven.
-- **Repeated listings:** a product shown twice in one list (usually an ad slot, then its organic slot) has a row for each slot: 1,002 repeat slots are kept, 864 of them after a sponsored first appearance (typically the ad near the top, then the organic listing further down), so organic rank isn't lost behind the ad. `sponsored` = yes/no tells them apart (D-46). An earlier parse that kept only first appearances gave 7,933 rows; it was replaced before delivery.
-- The full raw archive stays local; only the 4 redacted samples are committed. On a fresh clone, `verify.py` can check structure but not the raw re-derivation.
+- **Repeated listings:** a product shown twice in one list (usually an ad slot, then its organic slot) has a row for each slot: **1,006 repeat slots** are kept (a row whose product + store_id already appeared earlier in the same locality × keyword list; recountable from the CSV alone), 865 of them after a sponsored first appearance (typically the ad near the top, then the organic listing further down), so organic rank isn't lost behind the ad. `sponsored` = yes/no tells them apart (D-46). An earlier parse that kept only first appearances gave 7,933 rows; it was replaced before delivery.
+- The full raw archive stays local; only the 4 redacted samples are committed. On a fresh clone, `verify.py` prints `[skip] raw files not present (gitignored); checked against raw_samples/ instead` and re-derives the 91 sample-backed rows.
 
 `output/har_parser_demo.csv` is **not** the deliverable. It was parsed from browser captures during discovery, and says so on its first line.
 
