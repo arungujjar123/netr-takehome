@@ -6,8 +6,8 @@ solve WAF challenges: a challenge (HTTP 202 + x-amzn-waf-action) or a 401/403 ra
 ZeptoBlocked and the caller stops.
 
 Usage (Windows: `py` or `python`):
-    python client.py --smoke                 # Koramangala: autocomplete, details, get_page,
-                                             # search page 0 (4 requests)
+    python client.py --smoke --lat 12.9352 --lng 77.6245
+                                             # Koramangala: get_page + search page 0 (2 requests)
     python client.py --keyword "protein bar" # A-02 proof: 1 keyword x 3 localities, page 0
 """
 from __future__ import annotations
@@ -259,9 +259,14 @@ def _summary(resp: dict) -> str:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
-    g.add_argument("--smoke", action="store_true", help="1 get_page + 1 search (page 0) for Koramangala")
+    g.add_argument("--smoke", action="store_true",
+                   help="exactly 2 requests: get_page + search page 0 for Koramangala (needs --lat/--lng)")
     g.add_argument("--keyword", help="A-02 proof: this keyword x 3 localities, page 0 only")
+    ap.add_argument("--lat", type=float)
+    ap.add_argument("--lng", type=float)
     a = ap.parse_args(argv)
+    if a.smoke and (a.lat is None or a.lng is None):
+        ap.error("--smoke needs --lat and --lng")
     client = ZeptoClient(load_env())
     locs = cfg.LOCALITIES[:1] if a.smoke else cfg.LOCALITIES
     kw = "protein bar" if a.smoke else a.keyword
@@ -270,8 +275,12 @@ def main(argv=None):
     seen_stores = {}
     try:
         for slug, text, pin in locs:
-            # coordinates come from the platform's own geocoder (autocomplete -> details)
-            place = client.resolve_place(text, pin)
+            if a.smoke:
+                # D-43 smoke test = exactly 2 requests: coordinates are given on the CLI
+                place = {"description": f"{text} (coordinates from --lat/--lng)", "lat": a.lat, "lng": a.lng}
+            else:
+                # coordinates come from the platform's own geocoder (autocomplete -> details)
+                place = client.resolve_place(text, pin)
             st = client.set_location(place["lat"], place["lng"])
             seen_stores[slug] = st["store_id"]
             resp, body, meta = client.search(kw, 0, str(uuid.uuid4()))
